@@ -13,14 +13,17 @@ import type {
   Verdict,
 } from "../types/qc";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+// Public browser-safe Supabase project URL and anon key (AI keys live only in Supabase Secrets)
+const FALLBACK_SUPABASE_URL = "https://mrejoxtjlffxtnqrfzuk.supabase.co";
+const FALLBACK_SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZWpveHRqbGZmeHRucXJmenVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MDMwNzEsImV4cCI6MjExMjQ3OTA3MX0.IyUH-vaEzIRAn1rKlT6cuECQbl1HA_Cw4CJBPocrelg";
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.error(
-    "Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables."
-  );
-}
+const supabaseUrl =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ||
+  FALLBACK_SUPABASE_URL;
+const supabaseAnonKey =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ||
+  FALLBACK_SUPABASE_ANON_KEY;
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
