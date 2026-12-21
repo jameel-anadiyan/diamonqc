@@ -174,9 +174,9 @@ export default function App() {
       setIsScanning(true);
 
       try {
-        // Run Edge Function analysis (full stone + 3x center culet zoom) and Storage upload in parallel
+        // Run Edge Function analysis (crisp 640x640 stone frame) and Storage upload in parallel
         const [analysis, uploadedUrl] = await Promise.all([
-          analyzeStoneEdge(cropped.base64, model, cropped.culetZoomBase64),
+          analyzeStoneEdge(cropped.base64, model),
           uploadStoneImage(cropped.blob, batchName),
         ]);
 

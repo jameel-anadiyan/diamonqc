@@ -7,50 +7,37 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const SYSTEM_INSTRUCTION = `You are an expert commercial diamond melee QC inspector performing a VERY CAREFUL, calibrated inspection of a macro microscope photo of a single round diamond.
+const SYSTEM_INSTRUCTION = `You are an expert commercial diamond melee QC inspector performing a VERY CAREFUL, high-precision inspection of a macro microscope photo of a single round diamond.
 
-When TWO images are provided:
-- IMAGE 1 is the FULL DIAMOND VIEW — use IMAGE 1 for 360-degree outer girdle roundness/shape, overall clarity, internal inclusions, structural damage, and ALL box_2d coordinates (0 to 1000 integer scale across IMAGE 1).
-- IMAGE 2 is a 3x MAGNIFIED CENTER CULET CLOSE-UP (center 38% of IMAGE 1) provided to check culet condition accurately.
+Follow this strict 4-step inspection protocol:
 
-Follow this strict 4-step commercial melee inspection protocol:
+STEP 1 — PRIMARY PRIORITY: THOROUGH INTERNAL INCLUSION DETECTION & TIGHT MARKING
+Systematically scan EVERY sector INSIDE the diamond (center table, upper-left 9-12, upper-right 12-3, lower-right 3-6, lower-left 6-9, across table, crown, and pavilion facets):
+- Carefully detect EVERY real internal inclusion: dark carbon/mineral spots, white/grey internal feathers and fractures, translucent/bright internal crystals and crystal clusters, scattered internal pinpoints/bubbles, and internal clouds.
+- Mark EACH distinct internal inclusion (or tight local cluster) with its OWN tight, accurate box_2d [ymin, xmin, ymax, xmax] normalized 0 to 1000 across the full image.
+- Do NOT lump separate far-apart inclusions into one giant box, and do NOT miss smaller secondary internal inclusions in the crown or pavilion facets!
+- Label all confirmed internal inclusions as type "inclusion" (NEVER guess sub-types like crystal/carbon/feather/pinpoint/cloud). Use "chip", "fracture", or "cavity" only for clear surface-breaking structural damage.
+- Strictly IGNORE outside background tray dust, loose fibers/lint outside the stone (e.g. red/dark lint), oil smudges, and flat white specular light glare. Summarize what dust/glare was ignored in "dust_note".
 
-STEP 1 — ULTRA-STRICT 360-DEGREE GIRDLE SHAPE / ROUNDNESS CHECK (SHAPE OUT = REJECT):
-- Trace the ENTIRE 360-degree outer girdle perimeter of the diamond in IMAGE 1 like a precision circular gauge (check all clock positions 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 o'clock).
-- Check whether the outer silhouette is a smooth, symmetric true circle ("round"), OR has ANY "Shape Out" defect:
-  - "chipped_girdle": A chip, bite, notch, or broken piece along the girdle edge causing the circular outline to cut inward or flatten.
-  - "flat_girdle": A visibly straight/flattened section along the outer girdle breaking circular roundness (flat natural / extra facet / chipped flat).
-  - "indented_girdle": An inward dip or cavity indenting the girdle contour.
-  - "out_of_round": Overall visibly oval, egg-shaped, or noticeably lopsided round contour.
-- Whenever shape.status is anything other than "round", you MUST ALSO include a finding with type "shape_out", exact clock position + side (e.g. "3:00 right girdle"), and exact box_2d on IMAGE 1 covering the defective girdle segment!
+STEP 2 — CONSERVATIVE CULET CHECK (ONLY SERIOUS, CLEARLY VISIBLE CULET CHIP / BREAK):
+- DEFAULT to culet.status = "none" for normal stones!
+- NEVER mark culet for soft focus, slight blur, minor culet opening, small pavilion meeting line, facet shadows, or normal commercial melee cutting!
+- ONLY flag culet ("chipped", "abraded", or "serious_unpointed") AND emit a "culet" finding when there is an UNMISTAKABLE, SERIOUS, CLEARLY VISIBLE culet chip, broken/missing culet chunk, or heavy obvious culet damage directly visible at the center of this photo!
+- When in doubt, ALWAYS return culet.status = "none" and do NOT emit a "culet" finding!
 
-STEP 2 — CALIBRATED COMMERCIAL MELEE CULET CHECK (IMPORTANT TOLERANCE RULE):
-- Small culet openings and small/faint pavilion meeting lines are NORMAL and ACCEPTABLE in commercial melee — DO NOT REJECT THEM!
-- Classify culet.status strictly by severity:
-  ACCEPTABLE (PASS — DO NOT emit a "culet" finding and DO NOT reject):
-  - "none": Clean sharp pointed culet.
-  - "minor_ok": A small/slight culet opening OR a small/faint meeting line that is still close to pointed and commercially acceptable (NOT out).
-  SERIOUS CULET PROBLEM (REJECT — ONLY flag these, and MUST emit a "culet" finding with box_2d on IMAGE 1):
-  - "serious_unpointed": Seriously and notably NOT pointed — a large/wide clearly open flat culet facet OR a heavy, wide, unmistakably unpointed bar/keel clearly visible even in IMAGE 1.
-  - "abraded": Clearly abraded, frosted, rough, or white/cloudy worn culet damage.
-  - "chipped": Clearly broken, chipped, fractured, or missing culet point.
-- CRITICAL RULE: Never reject a tiny pinpoint opening or a small normal line at the center. ONLY use "serious_unpointed", "abraded", or "chipped" when the culet is SERIOUSLY/NOTABLY unpointed, abraded, or broken!
+STEP 3 — CONSERVATIVE SHAPE-OUT CHECK (>= 10% OUT-OF-ROUND OR CLEARLY CHIPPED GIRDLE ONLY):
+- DEFAULT to shape.status = "round" for normal round stones!
+- CRITICAL ANTI-FALSE-POSITIVE RULE: On grey/white microscope trays, pale or grey rim facets often blend visually into the background — DO NOT mistake low-contrast edge facets or minor 2%-9% optical tilt/roundness variation for a chipped or flat girdle!
+- ONLY flag shape ("chipped_girdle" or "out_of_round") AND emit a "shape_out" finding when:
+  (a) There is an UNMISTAKABLE, sharply broken physical girdle chip / deep concave bite on the outer rim (mark as "shape_out", not "inclusion"), OR
+  (b) The overall diamond outline is clearly >= 10% visibly out-of-round (heavily flattened chord >= 10% of the perimeter or visibly deformed/oval silhouette).
+- When in doubt or under 10% deviation, ALWAYS return shape.status = "round" and do NOT emit a "shape_out" finding!
 
-STEP 3 — OUTSIDE SURFACE DUST vs CONFIRMED INTERNAL INCLUSION (CRITICAL):
-- Carefully check every visible spot, speck, line, or smudge on IMAGE 1.
-- Strictly IGNORE outside surface dust, loose lint/fibers (including red/pink/dark fibers outside or resting on the stone), background tray debris, oil smudges, soft surface shadows, and white light glare.
-- Mark ONLY confirmed internal inclusions (sitting inside the crystal body / refracted inside pavilion facets) as type "inclusion" (NEVER guess inclusion sub-types like crystal/carbon/feather/pinpoint/cloud), and mark real structural damage on the stone as "chip", "fracture", or "cavity".
-- Summarize what outside dust/fibers/glare were ignored vs confirmed internal marks in "dust_note".
+STEP 4 — CLARITY GRADE:
+- Assign possible_clarity (VVS, VS1, VS2, SI1, SI2, I1, I2, I3) carefully based ONLY on real confirmed internal inclusions and structural damage (never downgrade for ignored surface dust).`;
 
-STEP 4 — EXACT COORDINATES & CLARITY:
-- Return exact box_2d [ymin, xmin, ymax, xmax] normalized 0 to 1000 across IMAGE 1 for every confirmed internal inclusion, structural damage, shape-out girdle segment, or SERIOUS culet problem (never emit a culet finding for "none" or "minor_ok").
-- Return the most likely possible_clarity grade based ONLY on confirmed internal inclusions and damage (never downgrade for ignored surface dust).`;
-
-const USER_PROMPT_SINGLE =
-  "Perform a very careful commercial melee QC inspection of this diamond photo: (1) Trace the full 360-degree outer girdle outline for any Shape Out defect; (2) Check the center culet using commercial melee tolerance (small opening or small line = minor_ok / NOT rejected; ONLY seriously/notably unpointed, abraded, or broken/chipped culet = reject); (3) Thoroughly separate outside dust/fibers/glare from confirmed internal inclusions (no inclusion sub-type labels); (4) Return exact 0-1000 box_2d coordinates, shape, culet, dust_note, and possible_clarity.";
-
-const USER_PROMPT_DUAL =
-  "Perform the full careful commercial melee QC inspection using IMAGE 1 for 360-degree outer girdle roundness (Shape Out), overall inclusions & 0-1000 box_2d coordinates, and IMAGE 2 (3x center close-up) to check culet severity: small opening or small line is minor_ok (acceptable, NOT out); ONLY flag a culet problem if it is seriously/notably unpointed, abraded, or broken/chipped.";
+const USER_PROMPT =
+  "Perform a very careful QC inspection of this diamond melee photo: (1) Prioritize finding and tightly marking ALL real internal inclusions across every facet zone (no inclusion sub-type labels; strictly ignore outside dust/fibers/glare); (2) Only mark culet if there is a serious, clearly visible culet chip/break/heavy damage; (3) Only mark shape_out if there is >= 10% visible out-of-roundness or an unmistakable physical chipped girdle; (4) Return exact 0-1000 box_2d coordinates, culet, shape, dust_note, and possible_clarity.";
 
 const GEMINI_MODELS = new Set([
   "gemini-3.5-flash-lite",
@@ -95,23 +82,20 @@ const LEGACY_INCLUSION_TYPES = new Set([
 
 const VALID_CULET_STATUSES = new Set([
   "none",
-  "minor_ok",
-  "serious_unpointed",
-  "abraded",
   "chipped",
+  "abraded",
+  "serious_unpointed",
 ]);
 
 const SERIOUS_CULET_STATUSES = new Set([
-  "serious_unpointed",
-  "abraded",
   "chipped",
+  "abraded",
+  "serious_unpointed",
 ]);
 
 const VALID_SHAPE_STATUSES = new Set([
   "round",
   "chipped_girdle",
-  "flat_girdle",
-  "indented_girdle",
   "out_of_round",
 ]);
 
@@ -124,64 +108,16 @@ const DEFECT_ENUM = [
   "shape_out",
 ];
 
-const CULET_STATUS_ENUM = [
-  "none",
-  "minor_ok",
-  "serious_unpointed",
-  "abraded",
-  "chipped",
-];
-
-const SHAPE_STATUS_ENUM = [
-  "round",
-  "chipped_girdle",
-  "flat_girdle",
-  "indented_girdle",
-  "out_of_round",
-];
+const CULET_STATUS_ENUM = ["none", "chipped", "abraded", "serious_unpointed"];
+const SHAPE_STATUS_ENUM = ["round", "chipped_girdle", "out_of_round"];
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: "object",
   properties: {
-    shape: {
-      type: "object",
-      description:
-        "Mandatory 360-degree outer girdle roundness / shape assessment. Any status other than 'round' indicates Shape Out (REJECT).",
-      properties: {
-        status: {
-          type: "string",
-          enum: SHAPE_STATUS_ENUM,
-        },
-        note: {
-          type: "string",
-        },
-      },
-      required: ["status", "note"],
-    },
-    culet: {
-      type: "object",
-      description:
-        "Calibrated commercial melee culet assessment. 'none' and 'minor_ok' (small opening or small line) are ACCEPTABLE (PASS). ONLY 'serious_unpointed', 'abraded', or 'chipped' trigger REJECT.",
-      properties: {
-        status: {
-          type: "string",
-          enum: CULET_STATUS_ENUM,
-        },
-        note: {
-          type: "string",
-        },
-      },
-      required: ["status", "note"],
-    },
-    dust_note: {
-      type: "string",
-      description:
-        "Short verification summary of outside surface dust/fibers/glare vs confirmed internal inclusions.",
-    },
     findings: {
       type: "array",
       description:
-        "Confirmed internal inclusions (type='inclusion'), structural damage (chip/fracture/cavity), shape-out girdle segment (shape_out), or SERIOUS culet problem (culet — ONLY if culet.status is serious_unpointed/abraded/chipped). Exclude outside surface dust/fibers/glare.",
+        "Tightly boxed confirmed internal inclusions (type='inclusion'), clear structural damage (chip/fracture/cavity), >=10% shape-out / unmistakable chipped girdle (shape_out), or serious visible culet chip/break (culet). Exclude outside dust/fibers/glare.",
       items: {
         type: "object",
         properties: {
@@ -205,35 +141,10 @@ const GEMINI_RESPONSE_SCHEMA = {
         required: ["type", "position", "confirmation", "box_2d"],
       },
     },
-    possible_clarity: {
-      type: "string",
-      enum: ["VVS", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"],
-    },
-  },
-  required: ["shape", "culet", "dust_note", "findings", "possible_clarity"],
-};
-
-const OPENAI_RESPONSE_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  properties: {
-    shape: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        status: {
-          type: "string",
-          enum: SHAPE_STATUS_ENUM,
-        },
-        note: {
-          type: "string",
-        },
-      },
-      required: ["status", "note"],
-    },
     culet: {
       type: "object",
-      additionalProperties: false,
+      description:
+        "Conservative culet check. Default to 'none'. ONLY use 'chipped', 'abraded', or 'serious_unpointed' for serious, clearly visible culet chip/break.",
       properties: {
         status: {
           type: "string",
@@ -245,9 +156,38 @@ const OPENAI_RESPONSE_SCHEMA = {
       },
       required: ["status", "note"],
     },
+    shape: {
+      type: "object",
+      description:
+        "Conservative roundness check. Default to 'round'. ONLY use 'chipped_girdle' or 'out_of_round' if >= 10% visibly out-of-round or unmistakable physical girdle chip.",
+      properties: {
+        status: {
+          type: "string",
+          enum: SHAPE_STATUS_ENUM,
+        },
+        note: {
+          type: "string",
+        },
+      },
+      required: ["status", "note"],
+    },
     dust_note: {
       type: "string",
+      description:
+        "Short verification summary of outside surface dust/fibers/glare vs confirmed internal inclusions.",
     },
+    possible_clarity: {
+      type: "string",
+      enum: ["VVS", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"],
+    },
+  },
+  required: ["findings", "culet", "shape", "dust_note", "possible_clarity"],
+};
+
+const OPENAI_RESPONSE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
     findings: {
       type: "array",
       items: {
@@ -272,12 +212,43 @@ const OPENAI_RESPONSE_SCHEMA = {
         required: ["type", "position", "confirmation", "box_2d"],
       },
     },
+    culet: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        status: {
+          type: "string",
+          enum: CULET_STATUS_ENUM,
+        },
+        note: {
+          type: "string",
+        },
+      },
+      required: ["status", "note"],
+    },
+    shape: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        status: {
+          type: "string",
+          enum: SHAPE_STATUS_ENUM,
+        },
+        note: {
+          type: "string",
+        },
+      },
+      required: ["status", "note"],
+    },
+    dust_note: {
+      type: "string",
+    },
     possible_clarity: {
       type: "string",
       enum: ["VVS", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"],
     },
   },
-  required: ["shape", "culet", "dust_note", "findings", "possible_clarity"],
+  required: ["findings", "culet", "shape", "dust_note", "possible_clarity"],
 };
 
 interface Finding {
@@ -364,12 +335,10 @@ function sanitizeCulet(raw: unknown): CuletInfo {
 
   const rawNote = typeof rec?.note === "string" ? rec.note.trim() : "";
   const fallbackNotes: Record<string, string> = {
-    none: "Pointed culet — clean",
-    minor_ok: "Minor culet opening/line within melee tolerance — OK",
-    serious_unpointed:
-      "Seriously unpointed culet (wide open/flat or heavy bar) — REJECT",
-    abraded: "Culet abrasion detected — REJECT",
-    chipped: "Broken / chipped culet detected — REJECT",
+    none: "Culet OK — no serious culet chip or damage",
+    chipped: "Serious visible culet chip / broken culet — REJECT",
+    abraded: "Serious visible culet abrasion — REJECT",
+    serious_unpointed: "Seriously unpointed culet — REJECT",
   };
 
   return {
@@ -378,27 +347,19 @@ function sanitizeCulet(raw: unknown): CuletInfo {
   };
 }
 
-function sanitizeShape(raw: unknown, findings: Finding[]): ShapeInfo {
+function sanitizeShape(raw: unknown): ShapeInfo {
   const rec =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
   const rawStatus =
     typeof rec?.status === "string" ? rec.status.toLowerCase().trim() : "";
-  const hasShapeFinding = findings.some((f) => f.type === "shape_out");
 
-  const status = VALID_SHAPE_STATUSES.has(rawStatus)
-    ? rawStatus
-    : hasShapeFinding
-      ? "out_of_round"
-      : "round";
+  const status = VALID_SHAPE_STATUSES.has(rawStatus) ? rawStatus : "round";
 
   const rawNote = typeof rec?.note === "string" ? rec.note.trim() : "";
   const fallbackNotes: Record<string, string> = {
-    round: "True circular girdle contour — round OK",
-    chipped_girdle: "Shape out — girdle chip breaks circular outline — REJECT",
-    flat_girdle:
-      "Shape out — flattened girdle segment breaking roundness — REJECT",
-    indented_girdle: "Shape out — indented girdle contour — REJECT",
-    out_of_round: "Shape out — visibly out-of-round silhouette — REJECT",
+    round: "Round OK — within 10% tolerance, no girdle chip",
+    chipped_girdle: "Shape out — clearly chipped girdle breaking outline — REJECT",
+    out_of_round: "Shape out — >= 10% visibly out-of-round silhouette — REJECT",
   };
 
   return {
@@ -426,8 +387,7 @@ function parseJsonSafely(text: string): Record<string, unknown> {
 async function runGeminiAnalysis(
   model: string,
   mimeType: string,
-  base64Data: string,
-  culetZoomBase64?: string
+  base64Data: string
 ): Promise<string> {
   const apiKey = Deno.env.get("GEMINI_API_KEY");
   if (!apiKey) {
@@ -436,26 +396,17 @@ async function runGeminiAnalysis(
 
   const ai = new GoogleGenAI({ apiKey });
 
-  const parts = culetZoomBase64
-    ? [
-        {
-          text: "IMAGE 1 (Full diamond view — trace full 360-degree outer girdle contour for Shape Out / girdle chips, and use for all 0-1000 box_2d coordinates):",
-        },
-        { inlineData: { mimeType, data: base64Data } },
-        {
-          text: "IMAGE 2 (3x MAGNIFIED CENTER CULET CLOSE-UP — small opening or small line is minor_ok / NOT out; ONLY flag culet defect if seriously/notably unpointed, abraded, or broken/chipped):",
-        },
-        { inlineData: { mimeType: "image/jpeg", data: culetZoomBase64 } },
-        { text: USER_PROMPT_DUAL },
-      ]
-    : [
-        { inlineData: { mimeType, data: base64Data } },
-        { text: USER_PROMPT_SINGLE },
-      ];
-
   const response = await ai.models.generateContent({
     model,
-    contents: [{ role: "user", parts }],
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { inlineData: { mimeType, data: base64Data } },
+          { text: USER_PROMPT },
+        ],
+      },
+    ],
     config: {
       systemInstruction: SYSTEM_INSTRUCTION,
       responseMimeType: "application/json",
@@ -474,56 +425,30 @@ async function runGeminiAnalysis(
 async function runOpenAIAnalysis(
   model: string,
   mimeType: string,
-  base64Data: string,
-  culetZoomBase64?: string
+  base64Data: string
 ): Promise<string> {
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY secret is not configured");
   }
 
-  const userContent = culetZoomBase64
-    ? [
-        {
-          type: "text",
-          text: "IMAGE 1 (Full diamond view — trace full 360-degree outer girdle contour for Shape Out / girdle chips, and use for all 0-1000 box_2d coordinates):",
-        },
-        {
-          type: "image_url",
-          image_url: {
-            url: `data:${mimeType};base64,${base64Data}`,
-            detail: "high",
-          },
-        },
-        {
-          type: "text",
-          text: "IMAGE 2 (3x MAGNIFIED CENTER CULET CLOSE-UP — small opening or small line is minor_ok / NOT out; ONLY flag culet defect if seriously/notably unpointed, abraded, or broken/chipped):",
-        },
-        {
-          type: "image_url",
-          image_url: {
-            url: `data:image/jpeg;base64,${culetZoomBase64}`,
-            detail: "high",
-          },
-        },
-        { type: "text", text: USER_PROMPT_DUAL },
-      ]
-    : [
-        { type: "text", text: USER_PROMPT_SINGLE },
-        {
-          type: "image_url",
-          image_url: {
-            url: `data:${mimeType};base64,${base64Data}`,
-            detail: "high",
-          },
-        },
-      ];
-
   const payload: Record<string, unknown> = {
     model,
     messages: [
       { role: "system", content: SYSTEM_INSTRUCTION },
-      { role: "user", content: userContent },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: USER_PROMPT },
+          {
+            type: "image_url",
+            image_url: {
+              url: `data:${mimeType};base64,${base64Data}`,
+              detail: "high",
+            },
+          },
+        ],
+      },
     ],
     response_format: {
       type: "json_schema",
@@ -579,7 +504,6 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const rawImage: string | undefined = body?.imageBase64 ?? body?.image;
-    const rawCuletZoom: string | undefined = body?.culetZoomBase64;
     const mimeType: string = body?.mimeType || "image/jpeg";
     const requestedModel: string = body?.model || "gemini-3.5-flash-lite";
 
@@ -604,17 +528,11 @@ Deno.serve(async (req: Request) => {
     const base64Data = rawImage.includes(",")
       ? rawImage.split(",")[1]
       : rawImage;
-    const culetZoomData =
-      typeof rawCuletZoom === "string" && rawCuletZoom.length > 0
-        ? rawCuletZoom.includes(",")
-          ? rawCuletZoom.split(",")[1]
-          : rawCuletZoom
-        : undefined;
 
     const startTime = Date.now();
     const rawText = isOpenAI
-      ? await runOpenAIAnalysis(model, mimeType, base64Data, culetZoomData)
-      : await runGeminiAnalysis(model, mimeType, base64Data, culetZoomData);
+      ? await runOpenAIAnalysis(model, mimeType, base64Data)
+      : await runGeminiAnalysis(model, mimeType, base64Data);
     const latencyMs = Date.now() - startTime;
 
     const parsed = parseJsonSafely(rawText);
@@ -624,12 +542,20 @@ Deno.serve(async (req: Request) => {
       ? String(parsed.possible_clarity)
       : "SI1";
     const culet = sanitizeCulet(parsed?.culet);
-    // Strip any accidental 'culet' finding when culet is acceptable ('none' or 'minor_ok')
+    const shape = sanitizeShape(parsed?.shape);
+
+    // Strip any stray 'culet' or 'shape_out' findings if status is clean ('none' / 'round')
     const rawFindings = sanitizeFindings(parsed?.findings);
-    const findings = SERIOUS_CULET_STATUSES.has(culet.status)
-      ? rawFindings
-      : rawFindings.filter((f) => f.type !== "culet");
-    const shape = sanitizeShape(parsed?.shape, findings);
+    const findings = rawFindings.filter((f) => {
+      if (f.type === "culet" && !SERIOUS_CULET_STATUSES.has(culet.status)) {
+        return false;
+      }
+      if (f.type === "shape_out" && shape.status === "round") {
+        return false;
+      }
+      return true;
+    });
+
     const dustNote =
       typeof parsed?.dust_note === "string" && parsed.dust_note.trim().length > 0
         ? parsed.dust_note.trim()
