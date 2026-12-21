@@ -1,0 +1,448 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Minimize2, X, XCircle } from "lucide-react";
+import { HeaderBar } from "./components/HeaderBar";
+import { BatchSummaryBar } from "./components/BatchSummaryBar";
+import { SettingsBar } from "./components/SettingsBar";
+import {
+  CapturePanel,
+  type CapturePanelHandle,
+} from "./components/CapturePanel";
+import { InspectionPanel } from "./components/InspectionPanel";
+import { ScanHistory } from "./components/ScanHistory";
+import {
+  DEFAULT_SETTINGS,
+  analyzeStoneEdge,
+  deleteStoneScan,
+  fetchQCSettings,
+  fetchStoneScans,
+  logStoneScan,
+  saveQCSettings,
+  uploadStoneImage,
+} from "./lib/supabase";
+import { evaluateVerdict } from "./lib/verdict";
+import { exportScansToCsv } from "./lib/csvExport";
+import type { CroppedStoneImage } from "./lib/imageCropper";
+import {
+  CLARITY_GRADES,
+  type AIModelOption,
+  type ClarityGrade,
+  type DefectType,
+  type InputSource,
+  type QCSettings,
+  type StoneScan,
+} from "./types/qc";
+
+function defaultBatchName(): string {
+  const today = new Date().toISOString().slice(0, 10);
+  return `MELEE-${today}`;
+}
+
+export default function App() {
+  const [settings, setSettings] = useState<QCSettings>(DEFAULT_SETTINGS);
+  const [settingsSync, setSettingsSync] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const [supabaseConnected, setSupabaseConnected] = useState(false);
+
+  const [batchName, setBatchName] = useState<string>(defaultBatchName);
+  const [batchFilterMode, setBatchFilterMode] = useState<"current" | "all">(
+    "all"
+  );
+  const [model, setModel] = useState<AIModelOption>("gemini-3.5-flash-lite");
+
+  const [scans, setScans] = useState<StoneScan[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [activeScan, setActiveScan] = useState<StoneScan | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const captureRef = useRef<CapturePanelHandle | null>(null);
+
+  // Initial load from Supabase: qc_settings + stone_scans
+  useEffect(() => {
+    let cancelled = false;
+    async function bootstrap() {
+      try {
+        const [loadedSettings, loadedScans] = await Promise.all([
+          fetchQCSettings(),
+          fetchStoneScans(200),
+        ]);
+        if (cancelled) return;
+        setSettings(loadedSettings);
+        setScans(loadedScans);
+        if (loadedScans.length > 0) {
+          setActiveScan((prev) => prev ?? loadedScans[0]);
+        }
+        setSupabaseConnected(true);
+      } catch (err) {
+        if (cancelled) return;
+        console.error("Supabase bootstrap error:", err);
+        setErrorBanner(
+          err instanceof Error
+            ? `Supabase connection error: ${err.message}`
+            : "Could not load initial data from Supabase."
+        );
+      } finally {
+        if (!cancelled) setIsLoadingHistory(false);
+      }
+    }
+    bootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Spacebar hotkey for hands-free scanning + Esc to exit Expanded Live mode
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === "Escape" && isExpanded) {
+        e.preventDefault();
+        setIsExpanded(false);
+        return;
+      }
+      if (e.code !== "Space" || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      captureRef.current?.triggerScan();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isExpanded]);
+
+  const persistSettings = useCallback(
+    async (nextPassGrades: ClarityGrade[], nextAutoFail: DefectType[]) => {
+      setSettingsSync("saving");
+      try {
+        const saved = await saveQCSettings(
+          settings.id,
+          nextPassGrades,
+          nextAutoFail
+        );
+        setSettings(saved);
+        setSettingsSync("saved");
+        setSupabaseConnected(true);
+      } catch (err) {
+        console.error("Failed to save qc_settings:", err);
+        setSettingsSync("error");
+        setErrorBanner("Failed to sync Pass/Fail settings to Supabase.");
+      }
+    },
+    [settings.id]
+  );
+
+  const handleToggleGrade = useCallback(
+    (grade: ClarityGrade) => {
+      const exists = settings.pass_grades.includes(grade);
+      const nextGrades = exists
+        ? settings.pass_grades.filter((g) => g !== grade)
+        : CLARITY_GRADES.filter(
+            (g) => g === grade || settings.pass_grades.includes(g)
+          );
+
+      setSettings((prev) => ({ ...prev, pass_grades: nextGrades }));
+      persistSettings(nextGrades, settings.auto_fail_defects);
+    },
+    [persistSettings, settings.auto_fail_defects, settings.pass_grades]
+  );
+
+  const handleToggleDefect = useCallback(
+    (defect: DefectType) => {
+      const exists = settings.auto_fail_defects.includes(defect);
+      const nextDefects = exists
+        ? settings.auto_fail_defects.filter((d) => d !== defect)
+        : [...settings.auto_fail_defects, defect];
+
+      setSettings((prev) => ({ ...prev, auto_fail_defects: nextDefects }));
+      persistSettings(settings.pass_grades, nextDefects);
+    },
+    [persistSettings, settings.auto_fail_defects, settings.pass_grades]
+  );
+
+  const handleScanCaptured = useCallback(
+    async (cropped: CroppedStoneImage, source: InputSource) => {
+      setErrorBanner(null);
+      setIsScanning(true);
+
+      try {
+        // Run Edge Function analysis (full stone + 3x center culet zoom) and Storage upload in parallel
+        const [analysis, uploadedUrl] = await Promise.all([
+          analyzeStoneEdge(cropped.base64, model, cropped.culetZoomBase64),
+          uploadStoneImage(cropped.blob, batchName),
+        ]);
+
+        const evaluation = evaluateVerdict(
+          analysis.possible_clarity,
+          analysis.findings,
+          settings,
+          analysis.culet?.status ?? "none",
+          analysis.shape?.status ?? "round"
+        );
+
+        const loggedScan = await logStoneScan({
+          batch_name: batchName.trim() || null,
+          input_source: source,
+          verdict: evaluation.verdict,
+          possible_clarity: analysis.possible_clarity,
+          shape_status: analysis.shape?.status ?? "round",
+          shape_note: analysis.shape?.note ?? null,
+          culet_status: analysis.culet?.status ?? "none",
+          culet_note: analysis.culet?.note ?? null,
+          dust_note: analysis.dust_note ?? null,
+          findings: analysis.findings,
+          image_url: uploadedUrl,
+          latency_ms: analysis.latency_ms,
+        });
+
+        const enrichedScan: StoneScan = {
+          ...loggedScan,
+          local_image_data_url: cropped.dataUrl,
+          model: analysis.model,
+        };
+
+        setActiveScan(enrichedScan);
+        setScans((prev) => [enrichedScan, ...prev]);
+        setSupabaseConnected(true);
+      } catch (err) {
+        console.error("Scan failed:", err);
+        setErrorBanner(
+          err instanceof Error
+            ? err.message
+            : "Stone analysis failed. Please try again."
+        );
+      } finally {
+        setIsScanning(false);
+      }
+    },
+    [batchName, model, settings]
+  );
+
+  const handleDeleteScan = useCallback(
+    async (id: string) => {
+      try {
+        await deleteStoneScan(id);
+        setScans((prev) => prev.filter((s) => s.id !== id));
+        setActiveScan((prev) => (prev?.id === id ? null : prev));
+      } catch (err) {
+        setErrorBanner(
+          err instanceof Error ? err.message : "Failed to delete scan record"
+        );
+      }
+    },
+    []
+  );
+
+  const filteredScans = useMemo(() => {
+    if (batchFilterMode === "all") return scans;
+    const normalized = batchName.trim().toLowerCase();
+    return scans.filter(
+      (s) => (s.batch_name ?? "").trim().toLowerCase() === normalized
+    );
+  }, [batchFilterMode, batchName, scans]);
+
+  const handleExportCsv = useCallback(() => {
+    const prefix =
+      batchFilterMode === "current" && batchName.trim()
+        ? batchName.trim().replace(/[^a-zA-Z0-9-_]+/g, "_")
+        : "diamond-melee-qc-all";
+    exportScansToCsv(filteredScans, settings, prefix);
+  }, [batchFilterMode, batchName, filteredScans, settings]);
+
+  const expandedStats = useMemo(() => {
+    let passed = 0;
+    for (const scan of filteredScans) {
+      if (
+        evaluateVerdict(
+          scan.possible_clarity,
+          scan.findings,
+          settings,
+          scan.culet_status,
+          scan.shape_status
+        ).verdict === "PASS"
+      ) {
+        passed++;
+      }
+    }
+    const total = filteredScans.length;
+    return {
+      total,
+      passed,
+      failed: total - passed,
+      passRate: total > 0 ? ((passed / total) * 100).toFixed(0) : "0",
+    };
+  }, [filteredScans, settings]);
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.08),_transparent_55%)]">
+      <HeaderBar
+        batchName={batchName}
+        onBatchNameChange={setBatchName}
+        model={model}
+        onModelChange={setModel}
+        supabaseConnected={supabaseConnected}
+      />
+
+      <main className="mx-auto max-w-[1880px] space-y-4 px-3 sm:px-5 py-4">
+        {errorBanner && !isExpanded && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span className="truncate">{errorBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorBanner(null)}
+              className="rounded p-1 text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Core Workbench FIRST — Big Live Microscope + Live Result side-by-side on the SAME screen */}
+        <div
+          className={
+            isExpanded
+              ? "fixed inset-0 z-50 flex flex-col gap-2.5 bg-slate-950 p-3"
+              : "space-y-4"
+          }
+        >
+          {isExpanded && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3.5 py-2 shrink-0">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-bold tracking-wide text-white">
+                  DIAMOND MELEE QC · LIVE BENCH
+                </span>
+                <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-cyan-300">
+                  {batchName}
+                </span>
+                <span className="rounded-md border border-slate-700 bg-slate-950 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                  {model}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3 text-xs font-mono">
+                <span className="text-slate-400">
+                  Total: <strong className="text-white">{expandedStats.total}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {expandedStats.passed}
+                </span>
+                <span className="inline-flex items-center gap-1 text-rose-300">
+                  <XCircle className="h-3.5 w-3.5" />
+                  {expandedStats.failed}
+                </span>
+                <span className="text-amber-300">{expandedStats.passRate}%</span>
+
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(false)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-sans font-semibold text-slate-100 hover:bg-slate-700 transition cursor-pointer"
+                >
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  Exit Expand
+                  <kbd className="rounded bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                    Esc
+                  </kbd>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {errorBanner && isExpanded && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <span className="truncate">{errorBanner}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorBanner(null)}
+                className="rounded p-1 text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div
+            className={
+              isExpanded
+                ? "grid flex-1 min-h-0 grid-cols-1 lg:grid-cols-12 gap-3"
+                : "grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+            }
+          >
+            <div
+              className={
+                isExpanded
+                  ? "lg:col-span-7 xl:col-span-8 min-h-0 flex flex-col"
+                  : "lg:col-span-7 xl:col-span-7"
+              }
+            >
+              <CapturePanel
+                ref={captureRef}
+                isScanning={isScanning}
+                isExpanded={isExpanded}
+                onToggleExpand={() => setIsExpanded((v) => !v)}
+                onScanCaptured={handleScanCaptured}
+                onError={setErrorBanner}
+              />
+            </div>
+            <div
+              className={
+                isExpanded
+                  ? "lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col"
+                  : "lg:col-span-5 xl:col-span-5"
+              }
+            >
+              <InspectionPanel
+                scan={activeScan}
+                settings={settings}
+                isScanning={isScanning}
+                isExpanded={isExpanded}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Dynamic Clarity Pass/Fail & Auto-Fail Defect Rules Bar */}
+        <SettingsBar
+          settings={settings}
+          syncStatus={settingsSync}
+          onToggleGrade={handleToggleGrade}
+          onToggleDefect={handleToggleDefect}
+        />
+
+        {/* Batch Summary Bar */}
+        <BatchSummaryBar
+          scans={filteredScans}
+          settings={settings}
+          batchFilterMode={batchFilterMode}
+          activeBatchName={batchName}
+          onBatchFilterChange={setBatchFilterMode}
+          onExportCsv={handleExportCsv}
+        />
+
+        {/* Supabase Scan History Table */}
+        <ScanHistory
+          scans={filteredScans}
+          selectedScanId={activeScan?.id ?? null}
+          settings={settings}
+          isLoading={isLoadingHistory}
+          onSelectScan={(scan) => setActiveScan(scan)}
+          onDeleteScan={handleDeleteScan}
+        />
+      </main>
+    </div>
+  );
+}

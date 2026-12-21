@@ -1,0 +1,249 @@
+import { createClient } from "@supabase/supabase-js";
+import type {
+  AIModelOption,
+  AnalyzeStoneResponse,
+  ClarityGrade,
+  CuletStatus,
+  DefectType,
+  Finding,
+  InputSource,
+  QCSettings,
+  ShapeStatus,
+  StoneScan,
+  Verdict,
+} from "../types/qc";
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.error(
+    "Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables."
+  );
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+export const DEFAULT_SETTINGS: QCSettings = {
+  id: "local-default",
+  pass_grades: ["VVS", "VS1", "VS2"],
+  auto_fail_defects: ["culet", "shape_out", "chip", "fracture", "cavity"],
+  updated_at: new Date().toISOString(),
+};
+
+export async function fetchQCSettings(): Promise<QCSettings> {
+  const { data, error } = await supabase
+    .from("qc_settings")
+    .select("*")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  if (data) {
+    return {
+      id: data.id,
+      pass_grades: (data.pass_grades ?? DEFAULT_SETTINGS.pass_grades) as ClarityGrade[],
+      auto_fail_defects: (data.auto_fail_defects ??
+        DEFAULT_SETTINGS.auto_fail_defects) as DefectType[],
+      updated_at: data.updated_at,
+    };
+  }
+
+  // Create default settings row if table is empty
+  const { data: inserted, error: insertError } = await supabase
+    .from("qc_settings")
+    .insert({
+      pass_grades: DEFAULT_SETTINGS.pass_grades,
+      auto_fail_defects: DEFAULT_SETTINGS.auto_fail_defects,
+    })
+    .select("*")
+    .single();
+
+  if (insertError) {
+    throw insertError;
+  }
+
+  return {
+    id: inserted.id,
+    pass_grades: inserted.pass_grades as ClarityGrade[],
+    auto_fail_defects: inserted.auto_fail_defects as DefectType[],
+    updated_at: inserted.updated_at,
+  };
+}
+
+export async function saveQCSettings(
+  id: string,
+  passGrades: ClarityGrade[],
+  autoFailDefects: DefectType[]
+): Promise<QCSettings> {
+  const updatedAt = new Date().toISOString();
+
+  if (id === "local-default") {
+    const { data, error } = await supabase
+      .from("qc_settings")
+      .insert({
+        pass_grades: passGrades,
+        auto_fail_defects: autoFailDefects,
+        updated_at: updatedAt,
+      })
+      .select("*")
+      .single();
+
+    if (error) throw error;
+    return data as QCSettings;
+  }
+
+  const { data, error } = await supabase
+    .from("qc_settings")
+    .update({
+      pass_grades: passGrades,
+      auto_fail_defects: autoFailDefects,
+      updated_at: updatedAt,
+    })
+    .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return data as QCSettings;
+}
+
+export async function analyzeStoneEdge(
+  imageBase64: string,
+  model: AIModelOption = "gemini-3.5-flash-lite",
+  culetZoomBase64?: string
+): Promise<AnalyzeStoneResponse> {
+  const { data, error } = await supabase.functions.invoke<AnalyzeStoneResponse>(
+    "analyze-stone",
+    {
+      body: {
+        imageBase64,
+        ...(culetZoomBase64 ? { culetZoomBase64 } : {}),
+        mimeType: "image/jpeg",
+        model,
+      },
+    }
+  );
+
+  if (error) {
+    let detail = error.message || "Edge Function analyze-stone failed";
+    try {
+      const ctx = (error as { context?: Response }).context;
+      if (ctx) {
+        const errBody = await ctx.clone().json().catch(() => null);
+        if (errBody?.error) {
+          detail =
+            typeof errBody.error === "string"
+              ? errBody.error
+              : JSON.stringify(errBody.error);
+        }
+      }
+    } catch {
+      // ignore body parse errors
+    }
+    throw new Error(detail);
+  }
+
+  if (!data || !data.possible_clarity) {
+    throw new Error("Invalid response received from analyze-stone");
+  }
+
+  return {
+    possible_clarity: data.possible_clarity,
+    shape: data.shape ?? {
+      status: "round",
+      note: "True circular girdle — round OK",
+    },
+    culet: data.culet ?? {
+      status: "none",
+      note: "Pointed culet — clean",
+    },
+    dust_note: data.dust_note,
+    findings: Array.isArray(data.findings) ? data.findings : [],
+    latency_ms: typeof data.latency_ms === "number" ? data.latency_ms : 0,
+    model: data.model ?? model,
+  };
+}
+
+export async function uploadStoneImage(
+  blob: Blob,
+  batchName: string
+): Promise<string | null> {
+  try {
+    const safeBatch =
+      batchName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, "-")
+        .slice(0, 40) || "default";
+    const fileName = `${safeBatch}/${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}.jpg`;
+
+    const { error } = await supabase.storage
+      .from("stone-images")
+      .upload(fileName, blob, {
+        contentType: "image/jpeg",
+        cacheControl: "31536000",
+        upsert: false,
+      });
+
+    if (error) {
+      console.warn("Storage upload warning:", error.message);
+      return null;
+    }
+
+    const { data } = supabase.storage
+      .from("stone-images")
+      .getPublicUrl(fileName);
+
+    return data.publicUrl ?? null;
+  } catch (err) {
+    console.warn("Storage upload skipped:", err);
+    return null;
+  }
+}
+
+export async function logStoneScan(payload: {
+  batch_name: string | null;
+  input_source: InputSource;
+  verdict: Verdict;
+  possible_clarity: ClarityGrade;
+  shape_status?: ShapeStatus | null;
+  shape_note?: string | null;
+  culet_status?: CuletStatus | null;
+  culet_note?: string | null;
+  dust_note?: string | null;
+  findings: Finding[];
+  image_url: string | null;
+  latency_ms: number;
+}): Promise<StoneScan> {
+  const { data, error } = await supabase
+    .from("stone_scans")
+    .insert(payload)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return data as StoneScan;
+}
+
+export async function fetchStoneScans(limit = 200): Promise<StoneScan[]> {
+  const { data, error } = await supabase
+    .from("stone_scans")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  return (data ?? []) as StoneScan[];
+}
+
+export async function deleteStoneScan(id: string): Promise<void> {
+  const { error } = await supabase.from("stone_scans").delete().eq("id", id);
+  if (error) throw error;
+}
