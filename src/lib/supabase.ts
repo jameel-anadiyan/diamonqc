@@ -1,7 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import type {
-  AIModelOption,
-  AnalyzeStoneResponse,
   ClarityGrade,
   CuletStatus,
   DefectType,
@@ -113,63 +111,6 @@ export async function saveQCSettings(
 
   if (error) throw error;
   return data as QCSettings;
-}
-
-export async function analyzeStoneEdge(
-  imageBase64: string,
-  model: AIModelOption = "gemini-3.5-flash-lite",
-  culetZoomBase64?: string
-): Promise<AnalyzeStoneResponse> {
-  const { data, error } = await supabase.functions.invoke<AnalyzeStoneResponse>(
-    "analyze-stone",
-    {
-      body: {
-        imageBase64,
-        ...(culetZoomBase64 ? { culetZoomBase64 } : {}),
-        mimeType: "image/jpeg",
-        model,
-      },
-    }
-  );
-
-  if (error) {
-    let detail = error.message || "Edge Function analyze-stone failed";
-    try {
-      const ctx = (error as { context?: Response }).context;
-      if (ctx) {
-        const errBody = await ctx.clone().json().catch(() => null);
-        if (errBody?.error) {
-          detail =
-            typeof errBody.error === "string"
-              ? errBody.error
-              : JSON.stringify(errBody.error);
-        }
-      }
-    } catch {
-      // ignore body parse errors
-    }
-    throw new Error(detail);
-  }
-
-  if (!data || !data.possible_clarity) {
-    throw new Error("Invalid response received from analyze-stone");
-  }
-
-  return {
-    possible_clarity: data.possible_clarity,
-    shape: data.shape ?? {
-      status: "round",
-      note: "True circular girdle — round OK",
-    },
-    culet: data.culet ?? {
-      status: "none",
-      note: "Pointed culet — clean",
-    },
-    dust_note: data.dust_note,
-    findings: Array.isArray(data.findings) ? data.findings : [],
-    latency_ms: typeof data.latency_ms === "number" ? data.latency_ms : 0,
-    model: data.model ?? model,
-  };
 }
 
 export async function uploadStoneImage(

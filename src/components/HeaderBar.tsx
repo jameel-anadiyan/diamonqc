@@ -1,5 +1,6 @@
-import { Cpu, Database, Diamond, FolderKanban } from "lucide-react";
+import { Cpu, Database, Diamond, FolderKanban, KeyRound } from "lucide-react";
 import { AI_MODEL_OPTIONS, type AIModelOption } from "../types/qc";
+import { maskApiKey } from "../lib/geminiClient";
 
 interface HeaderBarProps {
   batchName: string;
@@ -7,6 +8,8 @@ interface HeaderBarProps {
   model: AIModelOption;
   onModelChange: (model: AIModelOption) => void;
   supabaseConnected: boolean;
+  geminiApiKey: string;
+  onOpenApiKeyModal: () => void;
 }
 
 export function HeaderBar({
@@ -15,7 +18,11 @@ export function HeaderBar({
   model,
   onModelChange,
   supabaseConnected,
+  geminiApiKey,
+  onOpenApiKeyModal,
 }: HeaderBarProps) {
+  const hasKey = geminiApiKey.trim().length > 0;
+
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1880px] flex-wrap items-center justify-between gap-3 px-3 sm:px-5 py-2.5">
@@ -45,7 +52,7 @@ export function HeaderBar({
           </div>
         </div>
 
-        {/* Right Controls: Batch Name & Model Selector */}
+        {/* Right Controls: Batch Name, Gemini Model & Local API Key */}
         <div className="flex flex-wrap items-center gap-2.5">
           <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 focus-within:border-cyan-500/60">
             <FolderKanban className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
@@ -62,60 +69,51 @@ export function HeaderBar({
           </label>
 
           <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 focus-within:border-cyan-500/60">
-            <Cpu
-              className={`h-3.5 w-3.5 shrink-0 ${
-                model.startsWith("gpt") ? "text-emerald-400" : "text-cyan-400"
-              }`}
-            />
-            <span
-              className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                model.startsWith("gpt")
-                  ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                  : "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-              }`}
-            >
-              {model.startsWith("gpt") ? "GPT" : "Gemini"}
+            <Cpu className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+            <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              Gemini
             </span>
             <select
               value={model}
               onChange={(e) => onModelChange(e.target.value as AIModelOption)}
-              aria-label="AI vision model"
+              aria-label="Gemini vision model"
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer"
             >
-              <optgroup
-                label="Google Gemini"
-                className="bg-slate-900 text-slate-400"
-              >
-                {AI_MODEL_OPTIONS.filter((o) => o.provider === "gemini").map(
-                  (opt) => (
-                    <option
-                      key={opt.id}
-                      value={opt.id}
-                      className="bg-slate-900 text-slate-100"
-                    >
-                      {opt.label} ({opt.hint})
-                    </option>
-                  )
-                )}
-              </optgroup>
-              <optgroup
-                label="OpenAI GPT"
-                className="bg-slate-900 text-slate-400"
-              >
-                {AI_MODEL_OPTIONS.filter((o) => o.provider === "openai").map(
-                  (opt) => (
-                    <option
-                      key={opt.id}
-                      value={opt.id}
-                      className="bg-slate-900 text-slate-100"
-                    >
-                      {opt.label} ({opt.hint})
-                    </option>
-                  )
-                )}
-              </optgroup>
+              {AI_MODEL_OPTIONS.map((opt) => (
+                <option
+                  key={opt.id}
+                  value={opt.id}
+                  className="bg-slate-900 text-slate-100"
+                >
+                  {opt.label} ({opt.hint})
+                </option>
+              ))}
             </select>
           </label>
+
+          <button
+            type="button"
+            onClick={onOpenApiKeyModal}
+            title={
+              hasKey
+                ? `Local Gemini Key configured (${maskApiKey(geminiApiKey)}) — click to change or forget`
+                : "Enter your Gemini API key on this computer"
+            }
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              hasKey
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
+                : "border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 animate-pulse"
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            {hasKey ? (
+              <span className="font-mono text-[11px]">
+                Key: {maskApiKey(geminiApiKey)}
+              </span>
+            ) : (
+              <span>Enter Gemini Key</span>
+            )}
+          </button>
         </div>
       </div>
     </header>

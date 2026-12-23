@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Minimize2, X, XCircle } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  KeyRound,
+  Minimize2,
+  X,
+  XCircle,
+} from "lucide-react";
 import { HeaderBar } from "./components/HeaderBar";
+import { ApiKeyModal } from "./components/ApiKeyModal";
 import { BatchSummaryBar } from "./components/BatchSummaryBar";
 import { SettingsBar } from "./components/SettingsBar";
 import {
@@ -11,7 +19,6 @@ import { InspectionPanel } from "./components/InspectionPanel";
 import { ScanHistory } from "./components/ScanHistory";
 import {
   DEFAULT_SETTINGS,
-  analyzeStoneEdge,
   deleteStoneScan,
   fetchQCSettings,
   fetchStoneScans,
@@ -19,6 +26,13 @@ import {
   saveQCSettings,
   uploadStoneImage,
 } from "./lib/supabase";
+import {
+  analyzeStoneDirect,
+  clearStoredGeminiKey,
+  getStoredGeminiKey,
+  saveStoredGeminiKey,
+  type KeyStorageMode,
+} from "./lib/geminiClient";
 import { evaluateVerdict } from "./lib/verdict";
 import { exportScansToCsv } from "./lib/csvExport";
 import type { CroppedStoneImage } from "./lib/imageCropper";
@@ -49,6 +63,16 @@ export default function App() {
     "all"
   );
   const [model, setModel] = useState<AIModelOption>("gemini-3.5-flash-lite");
+
+  // Local-only Gemini API key entered per computer (never saved on server)
+  const initialKeyState = useMemo(() => getStoredGeminiKey(), []);
+  const [geminiApiKey, setGeminiApiKey] = useState<string>(
+    initialKeyState.apiKey
+  );
+  const [keyStorageMode, setKeyStorageMode] = useState<KeyStorageMode>(
+    initialKeyState.mode
+  );
+  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
 
   const [scans, setScans] = useState<StoneScan[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
@@ -93,14 +117,22 @@ export default function App() {
     };
   }, []);
 
-  // Spacebar hotkey for hands-free scanning + Esc to exit Expanded Live mode
+  // Spacebar hotkey for hands-free scanning + Esc to exit Expanded Live mode / modal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Escape" && isExpanded) {
-        e.preventDefault();
-        setIsExpanded(false);
-        return;
+      if (e.code === "Escape") {
+        if (isKeyModalOpen) {
+          e.preventDefault();
+          setIsKeyModalOpen(false);
+          return;
+        }
+        if (isExpanded) {
+          e.preventDefault();
+          setIsExpanded(false);
+          return;
+        }
       }
+      if (isKeyModalOpen) return;
       if (e.code !== "Space" || e.repeat) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
@@ -117,7 +149,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isExpanded]);
+  }, [isExpanded, isKeyModalOpen]);
 
   const persistSettings = useCallback(
     async (nextPassGrades: ClarityGrade[], nextAutoFail: DefectType[]) => {
@@ -168,15 +200,38 @@ export default function App() {
     [persistSettings, settings.auto_fail_defects, settings.pass_grades]
   );
 
+  const handleSaveApiKey = useCallback(
+    (apiKey: string, mode: KeyStorageMode) => {
+      saveStoredGeminiKey(apiKey, mode);
+      setGeminiApiKey(apiKey.trim());
+      setKeyStorageMode(mode);
+      setErrorBanner(null);
+    },
+    []
+  );
+
+  const handleClearApiKey = useCallback(() => {
+    clearStoredGeminiKey();
+    setGeminiApiKey("");
+  }, []);
+
   const handleScanCaptured = useCallback(
     async (cropped: CroppedStoneImage, source: InputSource) => {
+      if (!geminiApiKey.trim()) {
+        setIsKeyModalOpen(true);
+        setErrorBanner(
+          "Please enter your Gemini API key on this computer before scanning."
+        );
+        return;
+      }
+
       setErrorBanner(null);
       setIsScanning(true);
 
       try {
-        // Run Edge Function analysis (crisp 640x640 stone frame) and Storage upload in parallel
+        // Call Google Gemini directly from this computer's browser (key never touches any server)
         const [analysis, uploadedUrl] = await Promise.all([
-          analyzeStoneEdge(cropped.base64, model),
+          analyzeStoneDirect(cropped.base64, model, geminiApiKey),
           uploadStoneImage(cropped.blob, batchName),
         ]);
 
@@ -223,7 +278,7 @@ export default function App() {
         setIsScanning(false);
       }
     },
-    [batchName, model, settings]
+    [batchName, geminiApiKey, model, settings]
   );
 
   const handleDeleteScan = useCallback(
@@ -289,9 +344,37 @@ export default function App() {
         model={model}
         onModelChange={setModel}
         supabaseConnected={supabaseConnected}
+        geminiApiKey={geminiApiKey}
+        onOpenApiKeyModal={() => setIsKeyModalOpen(true)}
+      />
+
+      <ApiKeyModal
+        isOpen={isKeyModalOpen}
+        currentKey={geminiApiKey}
+        currentMode={keyStorageMode}
+        onSave={handleSaveApiKey}
+        onClear={handleClearApiKey}
+        onClose={() => setIsKeyModalOpen(false)}
       />
 
       <main className="mx-auto max-w-[1880px] space-y-4 px-3 sm:px-5 py-4">
+        {!geminiApiKey.trim() && !isExpanded && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100">
+            <div className="flex items-center gap-2 min-w-0">
+              <KeyRound className="h-4 w-4 shrink-0 text-amber-400" />
+              <span>
+                <strong>Gemini API Key Required on This Computer:</strong> Enter your own key locally (never saved on server or in repo).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsKeyModalOpen(true)}
+              className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300 transition cursor-pointer shrink-0"
+            >
+              Enter Gemini Key
+            </button>
+          </div>
+        )}
         {errorBanner && !isExpanded && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
             <div className="flex items-center gap-2 min-w-0">

@@ -89,78 +89,48 @@ export interface Finding {
 export type InputSource = "webcam" | "upload";
 export type Verdict = "PASS" | "FAIL";
 
-export type AIProvider = "gemini" | "openai";
-
 export type AIModelOption =
+  | "gemini-3.5-flash-lite"
+  | "gemini-3.8-flash"
   | "gemini-4-neon"
   | "gemini-4-carbon"
   | "gemini-pro-latest"
-  | "gemini-3.8-flash"
-  | "gemini-3.5-flash-lite"
-  | "gemini-flash-latest"
-  | "gpt-5.4"
-  | "gpt-5.4-mini"
-  | "gpt-4o";
+  | "gemini-flash-latest";
 
 export const AI_MODEL_OPTIONS: {
   id: AIModelOption;
-  provider: AIProvider;
   label: string;
   hint: string;
 }[] = [
   {
     id: "gemini-3.5-flash-lite",
-    provider: "gemini",
     label: "Gemini 3.5 Flash-Lite",
     hint: "Careful QC · Default",
   },
   {
     id: "gemini-3.8-flash",
-    provider: "gemini",
     label: "Gemini 3.8 Flash",
     hint: "Balanced Flash",
   },
   {
     id: "gemini-4-neon",
-    provider: "gemini",
     label: "Gemini 4 Neon",
     hint: "Deepest Vision",
   },
   {
     id: "gemini-4-carbon",
-    provider: "gemini",
     label: "Gemini 4 Carbon",
     hint: "Fast Gemini 4",
   },
   {
     id: "gemini-pro-latest",
-    provider: "gemini",
     label: "Gemini Pro Latest",
     hint: "High Precision Pro",
   },
   {
     id: "gemini-flash-latest",
-    provider: "gemini",
     label: "Gemini Flash Latest",
     hint: "Latest Flash Alias",
-  },
-  {
-    id: "gpt-5.4",
-    provider: "openai",
-    label: "GPT-5.4",
-    hint: "Best GPT Vision",
-  },
-  {
-    id: "gpt-5.4-mini",
-    provider: "openai",
-    label: "GPT-5.4 Mini",
-    hint: "Fast GPT Vision",
-  },
-  {
-    id: "gpt-4o",
-    provider: "openai",
-    label: "GPT-4o",
-    hint: "Classic Vision",
   },
 ];
 

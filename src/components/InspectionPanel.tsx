@@ -264,13 +264,7 @@ export function InspectionPanel({
 
         <div className="flex items-center gap-2">
           {scan.model && (
-            <span
-              className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-semibold ${
-                scan.model.startsWith("gpt")
-                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                  : "border-cyan-500/35 bg-cyan-500/10 text-cyan-300"
-              }`}
-            >
+            <span className="rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-cyan-300">
               {scan.model}
             </span>
           )}
