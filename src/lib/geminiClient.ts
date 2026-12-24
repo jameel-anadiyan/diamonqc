@@ -90,13 +90,14 @@ STEP 2 — FAIL (verdict = "FAIL") IF ANY OF THESE REAL DEFECTS IS NOTICED:
 4. Broken Culet: clearly broken, chipped, or seriously damaged culet. (Do NOT fail for minor focus blur, small normal opening, or tiny faint meeting line.)
 
 STEP 3 — PASS (verdict = "PASS") ONLY WHEN:
+- Clarity is strictly VVS or VS1 ONLY (any VS2, SI1, SI2, I1, I2, or I3 stone MUST FAIL!), AND
 - The diamond interior is genuinely CLEAR (no noticeable crystals, big pinpoints, feathers, dark spots, or clouds), AND
 - No chip, no chipped girdle / out-of-shape contour, and no broken culet.
 
-Return a crisp 1-line "verdict_reason" stating plainly why it PASSED or FAILED (e.g., "Clear small melee stone — no noticeable inclusions, shape & culet OK" or "Noticeable internal crystal and feather in table" or "Chipped right girdle (out of shape)" or "Broken culet at center").`;
+Return a crisp 1-line "verdict_reason" stating plainly why it PASSED or FAILED (e.g., "Clear VVS/VS1 small melee stone — no noticeable inclusions, shape & culet OK" or "FAIL (VS2) — Noticeable internal inclusion in table" or "Chipped right girdle (out of shape)" or "Broken culet at center").`;
 
 const SMALL_STONE_USER_PROMPT =
-  "Run Small Stone QC (Pass/Fail only, no markings): (1) Clearly identify and IGNORE any outside surface dust, lint, tray specks, or white light glare; (2) FAIL if any noticeable internal inclusion (crystal, big pinpoint, feather, dark spot, cloud), chip, chipped girdle/out-of-shape, or broken culet is present; (3) PASS ONLY if this small melee stone is genuinely clear, round, and intact.";
+  "Run Small Stone QC (Pass/Fail only, no markings): (1) Clearly identify and IGNORE any outside surface dust, lint, tray specks, or white light glare; (2) FAIL if clarity is VS2 or lower, OR if any noticeable internal inclusion (crystal, big pinpoint, feather, dark spot, cloud), chip, chipped girdle/out-of-shape, or broken culet is present; (3) PASS ONLY if this small melee stone is genuinely clear (VVS or VS1), round, and intact.";
 
 const SMALL_STONE_RESPONSE_SCHEMA = {
   type: "object",
@@ -560,23 +561,29 @@ export async function analyzeStoneDirect(
       : "Checked carefully — outside surface dust and glare ignored.";
 
   if (isSmallStone) {
-    // Enforce FAIL if broken culet or chipped/out-of-shape girdle is flagged
+    // Enforce FAIL if clarity is VS2 or lower, or if broken culet / chipped or out-of-shape girdle is flagged
+    const isGradeFail = possibleClarity !== "VVS" && possibleClarity !== "VS1";
     const hasHardDefect =
       SERIOUS_CULET_STATUSES.has(culet.status) || shape.status !== "round";
     const rawVerdict = String(parsed?.verdict ?? "").toUpperCase();
     const verdict: Verdict =
-      hasHardDefect || rawVerdict === "FAIL" ? "FAIL" : "PASS";
-    const verdictReason =
-      typeof parsed?.verdict_reason === "string" &&
-      parsed.verdict_reason.trim().length > 0
+      hasHardDefect || isGradeFail || rawVerdict === "FAIL" ? "FAIL" : "PASS";
+    const aiReason =
+      typeof parsed?.verdict_reason === "string"
         ? parsed.verdict_reason.trim()
-        : verdict === "PASS"
-          ? "Clear small melee stone — no noticeable inclusions, round shape & culet OK"
-          : hasHardDefect
-            ? shape.status !== "round"
-              ? shape.note
-              : culet.note
-            : "Noticeable internal inclusion or damage detected on small melee stone";
+        : "";
+    const verdictReason =
+      verdict === "PASS"
+        ? aiReason ||
+          "Clear VVS/VS1 small melee stone — no noticeable inclusions, round shape & culet OK"
+        : isGradeFail && rawVerdict === "PASS"
+          ? `Clarity ${possibleClarity} — FAIL (only VVS / VS1 clear stones pass)`
+          : aiReason ||
+            (hasHardDefect
+              ? shape.status !== "round"
+                ? shape.note
+                : culet.note
+              : "Noticeable internal inclusion or damage detected on small melee stone");
 
     return {
       qc_mode: "small_stone",

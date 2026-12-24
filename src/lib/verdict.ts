@@ -101,7 +101,8 @@ export function evaluateScanVerdict(
   settings: Pick<QCSettings, "pass_grades" | "auto_fail_defects">
 ): VerdictEvaluation {
   if (scan.qc_mode === "small_stone") {
-    const isPass = scan.verdict === "PASS";
+    const gradeAllowed = settings.pass_grades.includes(scan.possible_clarity);
+    const isPass = scan.verdict === "PASS" && gradeAllowed;
     const triggeredAutoFail: DefectType[] = [];
     if (
       scan.culet_status &&
@@ -114,14 +115,16 @@ export function evaluateScanVerdict(
       triggeredAutoFail.push("shape_out");
     }
     return {
-      verdict: scan.verdict,
-      gradeAllowed: isPass,
+      verdict: isPass ? "PASS" : "FAIL",
+      gradeAllowed,
       triggeredAutoFail,
       reason:
-        scan.verdict_reason ||
-        (isPass
-          ? "Clear small melee stone — PASS"
-          : "Small Stone QC — FAIL (noticeable inclusion, chip, shape out, or broken culet)"),
+        !gradeAllowed && scan.verdict === "PASS"
+          ? `Clarity ${scan.possible_clarity} excluded by active Pass rules — FAIL`
+          : scan.verdict_reason ||
+            (isPass
+              ? "Clear small melee stone — PASS"
+              : "Small Stone QC — FAIL (noticeable inclusion, chip, shape out, or broken culet)"),
     };
   }
 

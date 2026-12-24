@@ -28,7 +28,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export const DEFAULT_SETTINGS: QCSettings = {
   id: "local-default",
-  pass_grades: ["VVS", "VS1", "VS2"],
+  pass_grades: ["VVS", "VS1"],
   auto_fail_defects: ["culet", "shape_out", "chip", "fracture", "cavity"],
   updated_at: new Date().toISOString(),
 };
