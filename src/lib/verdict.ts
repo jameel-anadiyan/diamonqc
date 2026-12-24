@@ -5,6 +5,7 @@ import type {
   Finding,
   QCSettings,
   ShapeStatus,
+  StoneScan,
   VerdictEvaluation,
 } from "../types/qc";
 
@@ -79,4 +80,56 @@ export function evaluateVerdict(
     triggeredAutoFail,
     reason,
   };
+}
+
+/**
+ * Evaluates a StoneScan cleanly across BOTH modes:
+ * - "small_stone" mode uses its direct strict PASS/FAIL clear-stone decision & reason.
+ * - "detailed" mode dynamically applies Clarity Pass Threshold + Auto-Reject rules.
+ */
+export function evaluateScanVerdict(
+  scan: Pick<
+    StoneScan,
+    | "qc_mode"
+    | "verdict"
+    | "verdict_reason"
+    | "possible_clarity"
+    | "findings"
+    | "culet_status"
+    | "shape_status"
+  >,
+  settings: Pick<QCSettings, "pass_grades" | "auto_fail_defects">
+): VerdictEvaluation {
+  if (scan.qc_mode === "small_stone") {
+    const isPass = scan.verdict === "PASS";
+    const triggeredAutoFail: DefectType[] = [];
+    if (
+      scan.culet_status &&
+      scan.culet_status !== "none" &&
+      scan.culet_status !== "minor_ok"
+    ) {
+      triggeredAutoFail.push("culet");
+    }
+    if (scan.shape_status && scan.shape_status !== "round") {
+      triggeredAutoFail.push("shape_out");
+    }
+    return {
+      verdict: scan.verdict,
+      gradeAllowed: isPass,
+      triggeredAutoFail,
+      reason:
+        scan.verdict_reason ||
+        (isPass
+          ? "Clear small melee stone — PASS"
+          : "Small Stone QC — FAIL (noticeable inclusion, chip, shape out, or broken culet)"),
+    };
+  }
+
+  return evaluateVerdict(
+    scan.possible_clarity,
+    scan.findings,
+    settings,
+    scan.culet_status,
+    scan.shape_status
+  );
 }

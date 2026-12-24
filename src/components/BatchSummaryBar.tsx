@@ -7,7 +7,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { QCSettings, StoneScan } from "../types/qc";
-import { evaluateVerdict } from "../lib/verdict";
+import { evaluateScanVerdict } from "../lib/verdict";
 
 interface BatchSummaryBarProps {
   scans: StoneScan[];
@@ -32,13 +32,7 @@ export function BatchSummaryBar({
   let latencyCount = 0;
 
   for (const scan of scans) {
-    const res = evaluateVerdict(
-      scan.possible_clarity,
-      scan.findings,
-      settings,
-      scan.culet_status,
-      scan.shape_status
-    );
+    const res = evaluateScanVerdict(scan, settings);
     if (res.verdict === "PASS") passed++;
     if (typeof scan.latency_ms === "number" && scan.latency_ms > 0) {
       latencySum += scan.latency_ms;

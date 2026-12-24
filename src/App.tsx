@@ -33,7 +33,7 @@ import {
   saveStoredGeminiKey,
   type KeyStorageMode,
 } from "./lib/geminiClient";
-import { evaluateVerdict } from "./lib/verdict";
+import { evaluateScanVerdict, evaluateVerdict } from "./lib/verdict";
 import { exportScansToCsv } from "./lib/csvExport";
 import type { CroppedStoneImage } from "./lib/imageCropper";
 import {
@@ -62,7 +62,7 @@ export default function App() {
   const [batchFilterMode, setBatchFilterMode] = useState<"current" | "all">(
     "all"
   );
-  const [model, setModel] = useState<AIModelOption>("gemini-3.5-flash-lite");
+  const [model, setModel] = useState<AIModelOption>("small-stone-qc");
 
   // Local-only Gemini API key entered per computer (never saved on server)
   const initialKeyState = useMemo(() => getStoredGeminiKey(), []);
@@ -235,19 +235,25 @@ export default function App() {
           uploadStoneImage(cropped.blob, batchName),
         ]);
 
-        const evaluation = evaluateVerdict(
-          analysis.possible_clarity,
-          analysis.findings,
-          settings,
-          analysis.culet?.status ?? "none",
-          analysis.shape?.status ?? "round"
-        );
+        const isSmallStone = analysis.qc_mode === "small_stone";
+        const finalVerdict =
+          isSmallStone && analysis.verdict
+            ? analysis.verdict
+            : evaluateVerdict(
+                analysis.possible_clarity,
+                analysis.findings,
+                settings,
+                analysis.culet?.status ?? "none",
+                analysis.shape?.status ?? "round"
+              ).verdict;
 
         const loggedScan = await logStoneScan({
           batch_name: batchName.trim() || null,
           input_source: source,
-          verdict: evaluation.verdict,
+          verdict: finalVerdict,
           possible_clarity: analysis.possible_clarity,
+          qc_mode: analysis.qc_mode,
+          verdict_reason: analysis.verdict_reason ?? null,
           shape_status: analysis.shape?.status ?? "round",
           shape_note: analysis.shape?.note ?? null,
           culet_status: analysis.culet?.status ?? "none",
@@ -315,15 +321,7 @@ export default function App() {
   const expandedStats = useMemo(() => {
     let passed = 0;
     for (const scan of filteredScans) {
-      if (
-        evaluateVerdict(
-          scan.possible_clarity,
-          scan.findings,
-          settings,
-          scan.culet_status,
-          scan.shape_status
-        ).verdict === "PASS"
-      ) {
+      if (evaluateScanVerdict(scan, settings).verdict === "PASS") {
         passed++;
       }
     }

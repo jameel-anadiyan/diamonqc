@@ -88,8 +88,10 @@ export interface Finding {
 
 export type InputSource = "webcam" | "upload";
 export type Verdict = "PASS" | "FAIL";
+export type QCMode = "small_stone" | "detailed";
 
 export type AIModelOption =
+  | "small-stone-qc"
   | "gemini-3.5-flash-lite"
   | "gemini-3.8-flash"
   | "gemini-4-neon"
@@ -99,36 +101,57 @@ export type AIModelOption =
 
 export const AI_MODEL_OPTIONS: {
   id: AIModelOption;
+  apiModel: string;
+  mode: QCMode;
   label: string;
   hint: string;
 }[] = [
   {
+    id: "small-stone-qc",
+    apiModel: "gemini-3.5-flash-lite",
+    mode: "small_stone",
+    label: "Small Stone QC",
+    hint: "Pass/Fail Only · Default",
+  },
+  {
     id: "gemini-3.5-flash-lite",
+    apiModel: "gemini-3.5-flash-lite",
+    mode: "detailed",
     label: "Gemini 3.5 Flash-Lite",
-    hint: "Careful QC · Default",
+    hint: "Mark Inclusions · Careful",
   },
   {
     id: "gemini-3.8-flash",
+    apiModel: "gemini-3.8-flash",
+    mode: "detailed",
     label: "Gemini 3.8 Flash",
     hint: "Balanced Flash",
   },
   {
     id: "gemini-4-neon",
+    apiModel: "gemini-4-neon",
+    mode: "detailed",
     label: "Gemini 4 Neon",
     hint: "Deepest Vision",
   },
   {
     id: "gemini-4-carbon",
+    apiModel: "gemini-4-carbon",
+    mode: "detailed",
     label: "Gemini 4 Carbon",
     hint: "Fast Gemini 4",
   },
   {
     id: "gemini-pro-latest",
+    apiModel: "gemini-pro-latest",
+    mode: "detailed",
     label: "Gemini Pro Latest",
     hint: "High Precision Pro",
   },
   {
     id: "gemini-flash-latest",
+    apiModel: "gemini-flash-latest",
+    mode: "detailed",
     label: "Gemini Flash Latest",
     hint: "Latest Flash Alias",
   },
@@ -147,6 +170,8 @@ export interface StoneScan {
   input_source: InputSource;
   verdict: Verdict;
   possible_clarity: ClarityGrade;
+  qc_mode?: QCMode | null;
+  verdict_reason?: string | null;
   shape_status?: ShapeStatus | null;
   shape_note?: string | null;
   culet_status?: CuletStatus | null;
@@ -162,6 +187,9 @@ export interface StoneScan {
 }
 
 export interface AnalyzeStoneResponse {
+  qc_mode: QCMode;
+  verdict?: Verdict;
+  verdict_reason?: string;
   possible_clarity: ClarityGrade;
   shape?: ShapeInfo;
   culet?: CuletInfo;

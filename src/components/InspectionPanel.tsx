@@ -17,7 +17,7 @@ import type {
   ShapeStatus,
   StoneScan,
 } from "../types/qc";
-import { evaluateVerdict } from "../lib/verdict";
+import { evaluateScanVerdict } from "../lib/verdict";
 
 interface InspectionPanelProps {
   scan: StoneScan | null;
@@ -173,13 +173,8 @@ export function InspectionPanel({
     );
   }
 
-  const evaluation = evaluateVerdict(
-    scan.possible_clarity,
-    scan.findings,
-    settings,
-    scan.culet_status,
-    scan.shape_status
-  );
+  const evaluation = evaluateScanVerdict(scan, settings);
+  const isSmallStone = scan.qc_mode === "small_stone";
   const isPass = evaluation.verdict === "PASS";
   const imageSrc = scan.local_image_data_url || scan.image_url;
   const autoFailSet = new Set(settings.auto_fail_defects);
@@ -264,8 +259,14 @@ export function InspectionPanel({
 
         <div className="flex items-center gap-2">
           {scan.model && (
-            <span className="rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2 py-1 font-mono text-[11px] font-semibold text-cyan-300">
-              {scan.model}
+            <span
+              className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-semibold ${
+                isSmallStone
+                  ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                  : "border-cyan-500/35 bg-cyan-500/10 text-cyan-300"
+              }`}
+            >
+              {isSmallStone ? "Small Stone QC" : scan.model}
             </span>
           )}
           {scan.latency_ms != null && (
@@ -274,10 +275,12 @@ export function InspectionPanel({
               {scan.latency_ms.toLocaleString()} ms
             </span>
           )}
-          <span className="rounded-lg border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 font-mono text-[11px] text-slate-300">
-            {scan.findings.length}{" "}
-            {scan.findings.length === 1 ? "finding" : "findings"}
-          </span>
+          {!isSmallStone && (
+            <span className="rounded-lg border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+              {scan.findings.length}{" "}
+              {scan.findings.length === 1 ? "finding" : "findings"}
+            </span>
+          )}
         </div>
       </div>
 
@@ -366,8 +369,8 @@ export function InspectionPanel({
               </div>
             )}
 
-            {/* Responsive 0-1000 SVG Overlay for box_2d defects */}
-            {showOverlay && scan.findings.length > 0 && (
+            {/* Responsive 0-1000 SVG Overlay for box_2d defects (disabled in Small Stone QC pass/fail-only mode) */}
+            {!isSmallStone && showOverlay && scan.findings.length > 0 && (
               <svg
                 viewBox="0 0 1000 1000"
                 preserveAspectRatio="xMidYMid meet"
@@ -568,51 +571,57 @@ export function InspectionPanel({
 
           {/* Overlay Controls */}
           <div className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowOverlay((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-medium transition cursor-pointer ${
-                  showOverlay
-                    ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
-                    : "border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {showOverlay ? (
-                  <Eye className="h-3.5 w-3.5" />
-                ) : (
-                  <EyeOff className="h-3.5 w-3.5" />
-                )}
-                {showOverlay ? "Marks Visible" : "Marks Hidden"}
-              </button>
+            {isSmallStone ? (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-amber-200">
+                Small Stone QC · Pass/Fail Only (No Markings)
+              </span>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowOverlay((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-medium transition cursor-pointer ${
+                    showOverlay
+                      ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                      : "border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {showOverlay ? (
+                    <Eye className="h-3.5 w-3.5" />
+                  ) : (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  )}
+                  {showOverlay ? "Marks Visible" : "Marks Hidden"}
+                </button>
 
-              {showOverlay && (
-                <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setMarkerStyle("ring")}
-                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
-                      markerStyle === "ring"
-                        ? "bg-slate-800 text-slate-100"
-                        : "text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    Red Rings
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMarkerStyle("box")}
-                    className={`rounded-md px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
-                      markerStyle === "box"
-                        ? "bg-slate-800 text-slate-100"
-                        : "text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    Boxes
-                  </button>
-                </div>
-              )}
-            </div>
+                {showOverlay && (
+                  <div className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setMarkerStyle("ring")}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
+                        markerStyle === "ring"
+                          ? "bg-slate-800 text-slate-100"
+                          : "text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      Red Rings
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMarkerStyle("box")}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
+                        markerStyle === "box"
+                          ? "bg-slate-800 text-slate-100"
+                          : "text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      Boxes
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <span className="font-mono text-[11px] text-slate-500">
               {scan.input_source === "webcam" ? "HDMI Microscope" : "File Upload"}
@@ -620,8 +629,47 @@ export function InspectionPanel({
           </div>
         </div>
 
-        {/* Findings List */}
-        <div className="flex flex-1 flex-col rounded-xl border border-slate-800/80 bg-slate-950/60 overflow-hidden min-h-[140px]">
+        {/* Small Stone QC Verdict Card OR Detailed Findings List */}
+        {isSmallStone ? (
+          <div
+            className={`flex flex-col items-center justify-center rounded-2xl border p-6 text-center ${
+              isPass
+                ? "border-emerald-500/45 bg-emerald-500/10"
+                : "border-rose-500/50 bg-rose-500/12"
+            }`}
+          >
+            <div
+              className={`inline-flex items-center gap-2 rounded-2xl px-6 py-2.5 text-2xl font-black tracking-widest shadow-lg ${
+                isPass
+                  ? "bg-emerald-500 text-slate-950 shadow-emerald-500/25"
+                  : "bg-rose-500 text-white shadow-rose-500/30"
+              }`}
+            >
+              {isPass ? (
+                <CheckCircle2 className="h-7 w-7" />
+              ) : (
+                <XCircle className="h-7 w-7" />
+              )}
+              {isPass ? "PASS" : "FAIL"}
+            </div>
+
+            <p
+              className={`mt-3 text-sm font-semibold leading-snug ${
+                isPass ? "text-emerald-100" : "text-rose-100"
+              }`}
+            >
+              {evaluation.reason}
+            </p>
+            <p className="mt-2 text-[11px] text-slate-400">
+              Small Melee Clear-Stone Check · Surface dust ignored · Switch to{" "}
+              <span className="font-mono text-cyan-300">
+                Gemini 3.5 Flash-Lite
+              </span>{" "}
+              in top bar to mark inclusions
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col rounded-xl border border-slate-800/80 bg-slate-950/60 overflow-hidden min-h-[140px]">
           <div className="flex items-center justify-between border-b border-slate-800/80 px-3.5 py-2 shrink-0">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Detected Inclusions
@@ -738,7 +786,8 @@ export function InspectionPanel({
               </span>
             </div>
           )}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );

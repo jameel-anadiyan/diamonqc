@@ -5,6 +5,7 @@ import type {
   DefectType,
   Finding,
   InputSource,
+  QCMode,
   QCSettings,
   ShapeStatus,
   StoneScan,
@@ -157,6 +158,8 @@ export async function logStoneScan(payload: {
   input_source: InputSource;
   verdict: Verdict;
   possible_clarity: ClarityGrade;
+  qc_mode?: QCMode | null;
+  verdict_reason?: string | null;
   shape_status?: ShapeStatus | null;
   shape_note?: string | null;
   culet_status?: CuletStatus | null;

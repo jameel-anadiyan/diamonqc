@@ -1,5 +1,5 @@
 import type { QCSettings, StoneScan } from "../types/qc";
-import { evaluateVerdict } from "./verdict";
+import { evaluateScanVerdict } from "./verdict";
 
 function escapeCsvCell(value: string | number | null | undefined): string {
   const str = value == null ? "" : String(value);
@@ -19,8 +19,10 @@ export function exportScansToCsv(
     "timestamp_iso",
     "batch_name",
     "input_source",
+    "qc_mode",
     "active_verdict",
     "recorded_verdict",
+    "verdict_reason",
     "possible_clarity",
     "shape_status",
     "shape_note",
@@ -34,13 +36,7 @@ export function exportScansToCsv(
   ];
 
   const rows = scans.map((scan) => {
-    const dynamicVerdict = evaluateVerdict(
-      scan.possible_clarity,
-      scan.findings,
-      settings,
-      scan.culet_status,
-      scan.shape_status
-    ).verdict;
+    const evalRes = evaluateScanVerdict(scan, settings);
 
     const markedLocations = scan.findings
       .map(
@@ -56,8 +52,10 @@ export function exportScansToCsv(
       scan.created_at,
       scan.batch_name ?? "",
       scan.input_source,
-      dynamicVerdict,
+      scan.qc_mode ?? "detailed",
+      evalRes.verdict,
       scan.verdict,
+      scan.verdict_reason ?? evalRes.reason,
       scan.possible_clarity,
       scan.shape_status ?? "round",
       scan.shape_note ?? "",

@@ -70,13 +70,19 @@ export function HeaderBar({
 
           <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 focus-within:border-cyan-500/60">
             <Cpu className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-            <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-              Gemini
+            <span
+              className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase border ${
+                model === "small-stone-qc"
+                  ? "bg-amber-500/15 text-amber-300 border-amber-500/35"
+                  : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
+              }`}
+            >
+              {model === "small-stone-qc" ? "Small QC" : "Gemini"}
             </span>
             <select
               value={model}
               onChange={(e) => onModelChange(e.target.value as AIModelOption)}
-              aria-label="Gemini vision model"
+              aria-label="QC mode and Gemini vision model"
               className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer"
             >
               {AI_MODEL_OPTIONS.map((opt) => (

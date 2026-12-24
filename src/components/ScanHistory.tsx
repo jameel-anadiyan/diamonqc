@@ -8,7 +8,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { QCSettings, StoneScan } from "../types/qc";
-import { evaluateVerdict } from "../lib/verdict";
+import { evaluateScanVerdict } from "../lib/verdict";
 
 interface ScanHistoryProps {
   scans: StoneScan[];
@@ -84,13 +84,7 @@ export function ScanHistory({
             </thead>
             <tbody className="divide-y divide-slate-800/60">
               {scans.map((scan) => {
-                const evaluation = evaluateVerdict(
-                  scan.possible_clarity,
-                  scan.findings,
-                  settings,
-                  scan.culet_status,
-                  scan.shape_status
-                );
+                const evaluation = evaluateScanVerdict(scan, settings);
                 const isPass = evaluation.verdict === "PASS";
                 const isSelected = scan.id === selectedScanId;
                 const thumb = scan.local_image_data_url || scan.image_url;
@@ -184,7 +178,14 @@ export function ScanHistory({
                     </td>
 
                     <td className="px-3 py-2">
-                      {scan.findings.length === 0 ? (
+                      {scan.qc_mode === "small_stone" ? (
+                        <span
+                          title={scan.verdict_reason ?? undefined}
+                          className="inline-flex items-center rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200"
+                        >
+                          Small QC
+                        </span>
+                      ) : scan.findings.length === 0 ? (
                         <span className="text-emerald-400/80">Clean</span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-200">

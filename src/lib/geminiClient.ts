@@ -1,13 +1,15 @@
-import type {
-  AIModelOption,
-  AnalyzeStoneResponse,
-  ClarityGrade,
-  CuletInfo,
-  CuletStatus,
-  DefectType,
-  Finding,
-  ShapeInfo,
-  ShapeStatus,
+import {
+  AI_MODEL_OPTIONS,
+  type AIModelOption,
+  type AnalyzeStoneResponse,
+  type ClarityGrade,
+  type CuletInfo,
+  type CuletStatus,
+  type DefectType,
+  type Finding,
+  type ShapeInfo,
+  type ShapeStatus,
+  type Verdict,
 } from "../types/qc";
 
 const LOCAL_STORAGE_KEY = "diamond_qc_gemini_api_key";
@@ -67,7 +69,96 @@ export function maskApiKey(key: string): string {
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
 }
 
-const SYSTEM_INSTRUCTION = `You are an expert commercial diamond melee QC inspector performing a VERY CAREFUL, high-precision inspection of a macro microscope photo of a single round diamond.
+/* -------------------------------------------------------------------------- */
+/*  SMALL STONE QC MODE (Default: Pass/Fail Only, Clear Stones Only, No Marks) */
+/* -------------------------------------------------------------------------- */
+
+const SMALL_STONE_SYSTEM_INSTRUCTION = `You are an expert diamond melee QC grader running SMALL STONE QC for VERY SMALL under-size melee diamonds.
+NO marking or bounding boxes are needed — ONLY decide PASS or FAIL with extreme care.
+
+CORE RULE: THIS IS VERY SMALL MELEE — ONLY PASS CLEAR, CLEAN, WELL-SHAPED STONES!
+
+STEP 1 — CLEARLY UNDERSTAND & IGNORE OUTSIDE SURFACE DUST (CRITICAL — DO NOT FALSE-FAIL CLEAR STONES):
+- Before failing any spot, carefully verify whether it is OUTSIDE SURFACE DUST vs a REAL INTERNAL INCLUSION.
+- Outside dust clues (MUST COMPLETELY IGNORE): loose white/grey dust specks sitting on top of the table or crown, fibers/lint (red, dark, or white hairs), oil smudges, background tray debris outside the rim, and flat white specular light glare reflections.
+- NEVER fail a clear small melee diamond because of surface dust, background specks, or light glare! Always note what surface dust/glare was ignored in "dust_note".
+
+STEP 2 — FAIL (verdict = "FAIL") IF ANY OF THESE REAL DEFECTS IS NOTICED:
+1. Noticeable Internal Inclusion: any visible internal crystal, big pinpoint or pinpoint cluster, dark carbon/mineral spot, internal feather, fracture/crack, noticeable cloud, or milky haze inside the diamond body. (Only truly clear stones pass!)
+2. Chip / Damage: any visible chip, cavity, or surface-breaking crack on the stone.
+3. Out of Shape / Chipped Girdle: clearly chipped/notched girdle OR visibly out-of-round shape (>= 10% out-of-round). IMPORTANT: do NOT mistake low-contrast pale/grey rim facets blending into a grey tray for a chipped girdle!
+4. Broken Culet: clearly broken, chipped, or seriously damaged culet. (Do NOT fail for minor focus blur, small normal opening, or tiny faint meeting line.)
+
+STEP 3 — PASS (verdict = "PASS") ONLY WHEN:
+- The diamond interior is genuinely CLEAR (no noticeable crystals, big pinpoints, feathers, dark spots, or clouds), AND
+- No chip, no chipped girdle / out-of-shape contour, and no broken culet.
+
+Return a crisp 1-line "verdict_reason" stating plainly why it PASSED or FAILED (e.g., "Clear small melee stone — no noticeable inclusions, shape & culet OK" or "Noticeable internal crystal and feather in table" or "Chipped right girdle (out of shape)" or "Broken culet at center").`;
+
+const SMALL_STONE_USER_PROMPT =
+  "Run Small Stone QC (Pass/Fail only, no markings): (1) Clearly identify and IGNORE any outside surface dust, lint, tray specks, or white light glare; (2) FAIL if any noticeable internal inclusion (crystal, big pinpoint, feather, dark spot, cloud), chip, chipped girdle/out-of-shape, or broken culet is present; (3) PASS ONLY if this small melee stone is genuinely clear, round, and intact.";
+
+const SMALL_STONE_RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    verdict: {
+      type: "string",
+      enum: ["PASS", "FAIL"],
+      description:
+        "PASS only if this very small melee stone is clear, round, and intact (ignoring outside dust). FAIL if any noticeable inclusion, chip, chipped girdle/out-of-shape, or broken culet is noticed.",
+    },
+    verdict_reason: {
+      type: "string",
+      description:
+        "Direct, concise 1-line explanation of PASS or FAIL for the bench operator.",
+    },
+    possible_clarity: {
+      type: "string",
+      enum: ["VVS", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"],
+    },
+    shape: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["round", "chipped_girdle", "out_of_round"],
+        },
+        note: { type: "string" },
+      },
+      required: ["status", "note"],
+    },
+    culet: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["none", "chipped", "abraded", "serious_unpointed"],
+        },
+        note: { type: "string" },
+      },
+      required: ["status", "note"],
+    },
+    dust_note: {
+      type: "string",
+      description:
+        "Short verification confirming what outside surface dust/lint/glare was ignored.",
+    },
+  },
+  required: [
+    "verdict",
+    "verdict_reason",
+    "possible_clarity",
+    "shape",
+    "culet",
+    "dust_note",
+  ],
+};
+
+/* -------------------------------------------------------------------------- */
+/*  DETAILED MARKING MODE (Gemini Flash / Pro models with SVG red markings)    */
+/* -------------------------------------------------------------------------- */
+
+const DETAILED_SYSTEM_INSTRUCTION = `You are an expert commercial diamond melee QC inspector performing a VERY CAREFUL, high-precision inspection of a macro microscope photo of a single round diamond.
 
 Follow this strict 4-step inspection protocol:
 
@@ -96,7 +187,7 @@ STEP 3 — CONSERVATIVE SHAPE-OUT CHECK (>= 10% OUT-OF-ROUND OR CLEARLY CHIPPED 
 STEP 4 — CLARITY GRADE:
 - Assign possible_clarity (VVS, VS1, VS2, SI1, SI2, I1, I2, I3) carefully based ONLY on real confirmed internal inclusions and structural damage (never downgrade for ignored surface dust).`;
 
-const USER_PROMPT =
+const DETAILED_USER_PROMPT =
   "Perform a very careful QC inspection of this diamond melee photo: (1) Prioritize finding and tightly marking ALL real internal inclusions across every facet zone (no inclusion sub-type labels; strictly ignore outside dust/fibers/glare); (2) Only mark culet if there is a serious, clearly visible culet chip/break/heavy damage; (3) Only mark shape_out if there is >= 10% visible out-of-roundness or an unmistakable physical chipped girdle; (4) Return exact 0-1000 box_2d coordinates, culet, shape, dust_note, and possible_clarity.";
 
 const VALID_CLARITIES = new Set<ClarityGrade>([
@@ -148,7 +239,7 @@ const VALID_SHAPE_STATUSES = new Set<ShapeStatus>([
   "out_of_round",
 ]);
 
-const GEMINI_RESPONSE_SCHEMA = {
+const DETAILED_RESPONSE_SCHEMA = {
   type: "object",
   properties: {
     findings: {
@@ -160,7 +251,14 @@ const GEMINI_RESPONSE_SCHEMA = {
         properties: {
           type: {
             type: "string",
-            enum: ["inclusion", "chip", "cavity", "fracture", "culet", "shape_out"],
+            enum: [
+              "inclusion",
+              "chip",
+              "cavity",
+              "fracture",
+              "culet",
+              "shape_out",
+            ],
           },
           position: { type: "string" },
           confirmation: { type: "string" },
@@ -272,10 +370,10 @@ function sanitizeCulet(raw: unknown): CuletInfo {
     : "none";
   const rawNote = typeof rec?.note === "string" ? rec.note.trim() : "";
   const fallbackNotes: Record<string, string> = {
-    none: "Culet OK — no serious culet chip or damage",
-    chipped: "Serious visible culet chip / broken culet — REJECT",
-    abraded: "Serious visible culet abrasion — REJECT",
-    serious_unpointed: "Seriously unpointed culet — REJECT",
+    none: "Culet OK — no broken or chipped culet",
+    chipped: "Broken / chipped culet — FAIL",
+    abraded: "Serious culet abrasion — FAIL",
+    serious_unpointed: "Seriously unpointed culet — FAIL",
   };
   return {
     status,
@@ -293,9 +391,9 @@ function sanitizeShape(raw: unknown): ShapeInfo {
     : "round";
   const rawNote = typeof rec?.note === "string" ? rec.note.trim() : "";
   const fallbackNotes: Record<string, string> = {
-    round: "Round OK — within 10% tolerance, no girdle chip",
-    chipped_girdle: "Shape out — clearly chipped girdle breaking outline — REJECT",
-    out_of_round: "Shape out — >= 10% visibly out-of-round silhouette — REJECT",
+    round: "Round OK — no chipped girdle or out-of-shape rim",
+    chipped_girdle: "Chipped girdle (out of shape) — FAIL",
+    out_of_round: "Visibly out-of-round shape — FAIL",
   };
   return {
     status,
@@ -312,8 +410,8 @@ function parseJsonSafely(text: string): Record<string, unknown> {
   return JSON.parse(unfenced);
 }
 
-function getThinkingConfig(model: AIModelOption) {
-  if (model === "gemini-3.5-flash-lite") {
+function getThinkingConfig(apiModel: string) {
+  if (apiModel === "gemini-3.5-flash-lite") {
     return { thinkingLevel: "HIGH" };
   }
   return { thinkingLevel: "LOW" };
@@ -353,15 +451,20 @@ export async function testGeminiApiKey(apiKey: string): Promise<void> {
 
 export async function analyzeStoneDirect(
   imageBase64: string,
-  model: AIModelOption,
+  modelOption: AIModelOption,
   apiKey: string
 ): Promise<AnalyzeStoneResponse> {
   const cleanedKey = apiKey.trim();
   if (!cleanedKey) {
     throw new Error(
-      "No Gemini API key entered on this computer. Click 'Set API Key' in the top bar."
+      "No Gemini API key entered on this computer. Click 'Enter Gemini Key' in the top bar."
     );
   }
+
+  const optionMeta =
+    AI_MODEL_OPTIONS.find((m) => m.id === modelOption) ?? AI_MODEL_OPTIONS[0];
+  const isSmallStone = optionMeta.mode === "small_stone";
+  const apiModel = optionMeta.apiModel;
 
   const base64Data = imageBase64.includes(",")
     ? imageBase64.split(",")[1]
@@ -371,7 +474,7 @@ export async function analyzeStoneDirect(
 
   const resp = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
+      apiModel
     )}:generateContent`,
     {
       method: "POST",
@@ -381,7 +484,13 @@ export async function analyzeStoneDirect(
       },
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: SYSTEM_INSTRUCTION }],
+          parts: [
+            {
+              text: isSmallStone
+                ? SMALL_STONE_SYSTEM_INSTRUCTION
+                : DETAILED_SYSTEM_INSTRUCTION,
+            },
+          ],
         },
         contents: [
           {
@@ -393,15 +502,21 @@ export async function analyzeStoneDirect(
                   data: base64Data,
                 },
               },
-              { text: USER_PROMPT },
+              {
+                text: isSmallStone
+                  ? SMALL_STONE_USER_PROMPT
+                  : DETAILED_USER_PROMPT,
+              },
             ],
           },
         ],
         generationConfig: {
           responseMimeType: "application/json",
-          responseJsonSchema: GEMINI_RESPONSE_SCHEMA,
+          responseJsonSchema: isSmallStone
+            ? SMALL_STONE_RESPONSE_SCHEMA
+            : DETAILED_RESPONSE_SCHEMA,
           temperature: 0.1,
-          thinkingConfig: getThinkingConfig(model),
+          thinkingConfig: getThinkingConfig(apiModel),
         },
       }),
     }
@@ -439,6 +554,44 @@ export async function analyzeStoneDirect(
 
   const culet = sanitizeCulet(parsed?.culet);
   const shape = sanitizeShape(parsed?.shape);
+  const dustNote =
+    typeof parsed?.dust_note === "string" && parsed.dust_note.trim().length > 0
+      ? parsed.dust_note.trim()
+      : "Checked carefully — outside surface dust and glare ignored.";
+
+  if (isSmallStone) {
+    // Enforce FAIL if broken culet or chipped/out-of-shape girdle is flagged
+    const hasHardDefect =
+      SERIOUS_CULET_STATUSES.has(culet.status) || shape.status !== "round";
+    const rawVerdict = String(parsed?.verdict ?? "").toUpperCase();
+    const verdict: Verdict =
+      hasHardDefect || rawVerdict === "FAIL" ? "FAIL" : "PASS";
+    const verdictReason =
+      typeof parsed?.verdict_reason === "string" &&
+      parsed.verdict_reason.trim().length > 0
+        ? parsed.verdict_reason.trim()
+        : verdict === "PASS"
+          ? "Clear small melee stone — no noticeable inclusions, round shape & culet OK"
+          : hasHardDefect
+            ? shape.status !== "round"
+              ? shape.note
+              : culet.note
+            : "Noticeable internal inclusion or damage detected on small melee stone";
+
+    return {
+      qc_mode: "small_stone",
+      verdict,
+      verdict_reason: verdictReason,
+      possible_clarity: possibleClarity,
+      shape,
+      culet,
+      dust_note: dustNote,
+      findings: [], // No marking needed in Small Stone QC mode
+      latency_ms: latencyMs,
+      model: "small-stone-qc",
+    };
+  }
+
   const rawFindings = sanitizeFindings(parsed?.findings);
   const findings = rawFindings.filter((f) => {
     if (f.type === "culet" && !SERIOUS_CULET_STATUSES.has(culet.status)) {
@@ -450,20 +603,14 @@ export async function analyzeStoneDirect(
     return true;
   });
 
-  const dustNote =
-    typeof parsed?.dust_note === "string" && parsed.dust_note.trim().length > 0
-      ? parsed.dust_note.trim()
-      : findings.length === 0
-        ? "Checked carefully — no confirmed internal inclusions; outside dust/glare excluded."
-        : `Checked carefully — ${findings.length} real mark(s) confirmed; surface dust ignored.`;
-
   return {
+    qc_mode: "detailed",
     possible_clarity: possibleClarity,
     shape,
     culet,
     dust_note: dustNote,
     findings,
     latency_ms: latencyMs,
-    model,
+    model: optionMeta.id,
   };
 }
