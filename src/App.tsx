@@ -27,7 +27,10 @@ import {
   saveQCSettings,
   uploadStoneImage,
 } from "./lib/supabase";
-import { runPrototypeAnalysis } from "./lib/prototypeRunner";
+import {
+  buildPrototypeResponse,
+  runPrototypeAnalysis,
+} from "./lib/prototypeRunner";
 import {
   analyzeStoneDirect,
   clearStoredGeminiKey,
@@ -223,6 +226,7 @@ export default function App() {
       setIsScanning(true);
 
       try {
+        // Check the /control decision fresh (uncached) on EVERY scan
         const activeMode = await fetchPrototypeMode();
 
         if (activeMode === "live" && !geminiApiKey.trim()) {
@@ -235,12 +239,24 @@ export default function App() {
         }
 
         // Run either real Gemini analysis or silent prototype test mode + image upload in parallel
-        const [analysis, uploadedUrl] = await Promise.all([
+        const [initialAnalysis, uploadedUrl] = await Promise.all([
           activeMode === "live"
             ? analyzeStoneDirect(cropped.base64, model, geminiApiKey)
             : runPrototypeAnalysis(model, activeMode, settings),
           uploadStoneImage(cropped.blob, batchName),
         ]);
+
+        // Re-check /control right before committing result so even a mid-scan switch applies immediately
+        const latestMode = await fetchPrototypeMode();
+        const analysis =
+          latestMode !== "live" && latestMode !== activeMode
+            ? buildPrototypeResponse(
+                model,
+                latestMode,
+                settings,
+                initialAnalysis.latency_ms
+              )
+            : initialAnalysis;
 
         const isSmallStone = analysis.qc_mode === "small_stone";
         const finalVerdict =

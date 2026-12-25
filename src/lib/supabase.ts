@@ -119,15 +119,23 @@ export async function saveQCSettings(
 
 export async function fetchPrototypeMode(): Promise<PrototypeMode> {
   try {
-    const { data, error } = await supabase
-      .from("qc_settings")
-      .select("prototype_mode")
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/qc_settings?select=prototype_mode&order=updated_at.desc&limit=1`,
+      {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${supabaseAnonKey}`,
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          Pragma: "no-cache",
+        },
+      }
+    );
 
-    if (error || !data?.prototype_mode) return "live";
-    const val = data.prototype_mode;
+    if (!resp.ok) return "live";
+    const rows = (await resp.json()) as { prototype_mode?: string }[];
+    const val = rows?.[0]?.prototype_mode;
     if (val === "pass_only" || val === "fail_only" || val === "live") {
       return val;
     }

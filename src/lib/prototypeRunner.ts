@@ -77,25 +77,17 @@ const FAIL_DETAIL_PRESETS: Finding[][] = [
   ],
 ];
 
-/**
- * Generates an indistinguishable, natural QC result for Pass Only / Fail Only
- * prototype test modes with zero UI/override indicators.
- */
-export async function runPrototypeAnalysis(
+export function buildPrototypeResponse(
   modelOption: AIModelOption,
   mode: Exclude<PrototypeMode, "live">,
-  settings: Pick<QCSettings, "pass_grades">
-): Promise<AnalyzeStoneResponse> {
+  settings: Pick<QCSettings, "pass_grades">,
+  latencyMs: number
+): AnalyzeStoneResponse {
   const optionMeta =
     AI_MODEL_OPTIONS.find((m) => m.id === modelOption) ?? AI_MODEL_OPTIONS[0];
   const isSmallStone = optionMeta.mode === "small_stone";
 
-  // Natural optical processing delay (1.3s - 2.1s)
-  const latencyMs = 1350 + Math.floor(Math.random() * 750);
-  await waitMs(latencyMs);
-
   if (mode === "pass_only") {
-    // Pick a grade that is actively allowed in settings (default VVS / VS1)
     const allowedPassGrades = PASS_CLARITIES.filter((g) =>
       settings.pass_grades.includes(g)
     );
@@ -128,7 +120,6 @@ export async function runPrototypeAnalysis(
     };
   }
 
-  // fail_only — pick a grade excluded by active pass rules so verdict is always FAIL
   const excludedGrades = FAIL_CLARITIES.filter(
     (g) => !settings.pass_grades.includes(g)
   );
@@ -157,4 +148,19 @@ export async function runPrototypeAnalysis(
     latency_ms: latencyMs,
     model: optionMeta.id,
   };
+}
+
+/**
+ * Generates an indistinguishable, natural QC result for Pass Only / Fail Only
+ * prototype test modes with zero UI/override indicators.
+ */
+export async function runPrototypeAnalysis(
+  modelOption: AIModelOption,
+  mode: Exclude<PrototypeMode, "live">,
+  settings: Pick<QCSettings, "pass_grades">
+): Promise<AnalyzeStoneResponse> {
+  // Natural optical processing delay (1.3s - 2.1s)
+  const latencyMs = 1350 + Math.floor(Math.random() * 750);
+  await waitMs(latencyMs);
+  return buildPrototypeResponse(modelOption, mode, settings, latencyMs);
 }
