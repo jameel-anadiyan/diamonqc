@@ -25,10 +25,8 @@ export function evaluateVerdict(
       .filter((type): type is DefectType => autoFailSet.has(type))
   );
 
-  // Strict Culet Rejection — ONLY for serious culet problems (NOT 'none' or 'minor_ok')
-  const isAcceptableCulet =
-    !culetStatus || culetStatus === "none" || culetStatus === "minor_ok";
-  const hasCuletProblem = !isAcceptableCulet;
+  // Strict Pointed-Culet Rejection — ANY culet chip, small round chip, open culet, or abrasion FAILS even if VVS
+  const hasCuletProblem = Boolean(culetStatus && culetStatus !== "none");
   if (hasCuletProblem && autoFailSet.has("culet")) {
     triggeredSet.add("culet");
   }
@@ -96,35 +94,43 @@ export function evaluateScanVerdict(
     | "possible_clarity"
     | "findings"
     | "culet_status"
+    | "culet_note"
     | "shape_status"
   >,
   settings: Pick<QCSettings, "pass_grades" | "auto_fail_defects">
 ): VerdictEvaluation {
   if (scan.qc_mode === "small_stone") {
     const gradeAllowed = settings.pass_grades.includes(scan.possible_clarity);
-    const isPass = scan.verdict === "PASS" && gradeAllowed;
+    const hasCuletDefect = Boolean(
+      scan.culet_status && scan.culet_status !== "none"
+    );
+    const hasShapeDefect = Boolean(
+      scan.shape_status && scan.shape_status !== "round"
+    );
+    const isPass =
+      scan.verdict === "PASS" &&
+      gradeAllowed &&
+      !hasCuletDefect &&
+      !hasShapeDefect;
     const triggeredAutoFail: DefectType[] = [];
-    if (
-      scan.culet_status &&
-      scan.culet_status !== "none" &&
-      scan.culet_status !== "minor_ok"
-    ) {
+    if (hasCuletDefect) {
       triggeredAutoFail.push("culet");
     }
-    if (scan.shape_status && scan.shape_status !== "round") {
+    if (hasShapeDefect) {
       triggeredAutoFail.push("shape_out");
     }
     return {
       verdict: isPass ? "PASS" : "FAIL",
       gradeAllowed,
       triggeredAutoFail,
-      reason:
-        !gradeAllowed && scan.verdict === "PASS"
+      reason: hasCuletDefect
+        ? `FAIL (Culet) — ${scan.culet_note || "Chipped / non-pointed culet rejected (even if VVS)"}`
+        : !gradeAllowed && scan.verdict === "PASS"
           ? `Clarity ${scan.possible_clarity} excluded by active Pass rules — FAIL`
           : scan.verdict_reason ||
             (isPass
-              ? "Clear small melee stone — PASS"
-              : "Small Stone QC — FAIL (noticeable inclusion, chip, shape out, or broken culet)"),
+              ? "Clear small melee stone — pointed culet & round OK"
+              : "Small Stone QC — FAIL (noticeable inclusion, chip, shape out, or culet defect)"),
     };
   }
 

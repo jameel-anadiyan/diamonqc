@@ -244,10 +244,15 @@ export default function App() {
           return;
         }
 
-        // Run either real Gemini analysis or silent prototype test mode + image upload in parallel
+        // Run either real Gemini analysis (full stone + 3x center culet close-up) or silent prototype test mode + upload
         const [initialAnalysis, uploadedUrl] = await Promise.all([
           activeMode === "live"
-            ? analyzeStoneDirect(cropped.base64, model, geminiApiKey)
+            ? analyzeStoneDirect(
+                cropped.base64,
+                model,
+                geminiApiKey,
+                cropped.culetZoomBase64
+              )
             : runPrototypeAnalysis(model, activeMode, settings),
           uploadStoneImage(cropped.blob, batchName),
         ]);
