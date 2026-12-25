@@ -17,8 +17,8 @@ export interface CroppedStoneImage {
 }
 
 const TARGET_SIZE = 640;
-const CULET_ZOOM_SIZE = 320;
-const CULET_CROP_RATIO = 0.38;
+const CULET_ZOOM_SIZE = 448;
+const CULET_CROP_RATIO = 0.48;
 const JPEG_QUALITY = 0.85;
 
 function createCuletZoomBase64(fullCanvas: HTMLCanvasElement): string {

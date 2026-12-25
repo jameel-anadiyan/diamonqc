@@ -96,6 +96,7 @@ export function evaluateScanVerdict(
     | "culet_status"
     | "culet_note"
     | "shape_status"
+    | "shape_note"
   >,
   settings: Pick<QCSettings, "pass_grades" | "auto_fail_defects">
 ): VerdictEvaluation {
@@ -125,12 +126,14 @@ export function evaluateScanVerdict(
       triggeredAutoFail,
       reason: hasCuletDefect
         ? `FAIL (Culet) — ${scan.culet_note || "Chipped / non-pointed culet rejected (even if VVS)"}`
-        : !gradeAllowed && scan.verdict === "PASS"
-          ? `Clarity ${scan.possible_clarity} excluded by active Pass rules — FAIL`
-          : scan.verdict_reason ||
-            (isPass
-              ? "Clear small melee stone — pointed culet & round OK"
-              : "Small Stone QC — FAIL (noticeable inclusion, chip, shape out, or culet defect)"),
+        : hasShapeDefect
+          ? `FAIL (Girdle / Shape) — ${scan.shape_note || "Girdle natural, chip, or shape-out rejected (even if VVS)"}`
+          : !gradeAllowed && scan.verdict === "PASS"
+            ? `Clarity ${scan.possible_clarity} excluded by active Pass rules — FAIL`
+            : scan.verdict_reason ||
+              (isPass
+                ? "Clear small melee stone — pointed culet & smooth round girdle"
+                : "Small Stone QC — FAIL (noticeable inclusion, chip, girdle abnormality, or culet defect)"),
     };
   }
 

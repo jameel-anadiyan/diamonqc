@@ -48,6 +48,7 @@ export type CuletStatus =
 export type ShapeStatus =
   | "round"
   | "chipped_girdle"
+  | "natural"
   | "flat_girdle"
   | "indented_girdle"
   | "out_of_round";

@@ -42,6 +42,12 @@ const SHAPE_META: Record<
     badgeClass: "border-rose-400/70 bg-rose-500/30 text-rose-100",
     isShapeOut: true,
   },
+  natural: {
+    label: "GIRDLE NATURAL · FAIL",
+    bannerClass: "border-rose-500/55 bg-rose-500/15 text-rose-100",
+    badgeClass: "border-rose-400/70 bg-rose-500/30 text-rose-100",
+    isShapeOut: true,
+  },
   flat_girdle: {
     label: "SHAPE OUT · FLAT GIRDLE",
     bannerClass: "border-orange-500/55 bg-orange-500/15 text-orange-100",

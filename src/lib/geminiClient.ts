@@ -77,13 +77,13 @@ const SMALL_STONE_SYSTEM_INSTRUCTION = `You are an expert diamond melee QC grade
 NO marking or bounding boxes are needed — ONLY decide PASS or FAIL with extreme care.
 
 You receive TWO images of the SAME diamond:
-- IMAGE 1: Full 640x640 stone view (check interior inclusions, chips, 360-degree girdle roundness, and outside dust).
-- IMAGE 2: 3x MAGNIFIED CENTER CULET CLOSE-UP (center 38% of IMAGE 1) specifically for STRICT CULET SCRUTINY.
+- IMAGE 1: Full 640x640 stone view (check interior inclusions, full 360-degree girdle outline, and outside tray/holder fibers).
+- IMAGE 2: MAGNIFIED CENTER CLOSE-UP (center 48% of IMAGE 1, 448x448) — frames small melee stones tightly so you can SCRUTINIZE BOTH the 360-degree girdle perimeter (naturals, small chips, flat spots, indents) AND the center pointed culet in high detail!
 
-CORE RULE: THIS IS VERY SMALL MELEE — ONLY PASS TRULY CLEAR, WELL-SHAPED STONES WITH A CLEAN POINTED CULET!
+CORE RULE: THIS IS VERY SMALL MELEE — ONLY PASS TRULY CLEAR, SMOOTH-ROUND STONES WITH A CLEAN POINTED CULET AND CLEAN GIRDLE!
 
 STEP 1 — STRICT CULET SCRUTINY (HIGH PRIORITY — EVEN IF VVS OR REPAIRABLE, NO PASS!):
-- Examine the center culet VERY CAREFULLY using BOTH IMAGE 1 and IMAGE 2 (3x magnified close-up).
+- Examine the center culet VERY CAREFULLY using BOTH IMAGE 1 and IMAGE 2 (magnified close-up).
 - The culet MUST be cleanly POINTED ("none").
 - IMMEDIATELY FAIL THE STONE (verdict = "FAIL") — EVEN IF THE STONE IS VVS CLEAN INSIDE AND EVEN IF THE CULET IS REPAIRABLE — whenever you see ANY culet problem:
   - "chipped": Even a SMALL round chip, tiny nick, micro-crater, chipped edge, broken tip, or repairable chip at the culet!
@@ -92,27 +92,37 @@ STEP 1 — STRICT CULET SCRUTINY (HIGH PRIORITY — EVEN IF VVS OR REPAIRABLE, N
   - "serious_unpointed": Heavy unpointed bar/keel or visibly non-pointed pavilion junction!
 - ONLY return culet.status = "none" when the pavilion facet lines meet cleanly at a sharp POINT with zero chip, zero round opening, and zero abrasion. (Ignore loose surface dust sitting above the center, but NEVER excuse a real small round culet chip!)
 
-STEP 2 — CLEARLY UNDERSTAND & IGNORE OUTSIDE SURFACE DUST (CRITICAL — DO NOT FALSE-FAIL CLEAR STONES):
-- Before failing any spot, carefully verify whether it is OUTSIDE SURFACE DUST vs a REAL INTERNAL INCLUSION.
-- Outside dust clues (MUST COMPLETELY IGNORE): loose white/grey dust specks sitting on top of the table or crown, fibers/lint (red, dark, or white hairs), oil smudges, background tray debris outside the rim, and flat white specular light glare reflections.
-- NEVER fail a clear small melee diamond because of surface dust, background specks, or light glare! Always note what surface dust/glare was ignored in "dust_note".
+STEP 2 — STRICT 360-DEGREE GIRDLE & SHAPE SCRUTINY (EVEN SMALL GIRDLE NATURAL / ABNORMALITY = FAIL!):
+- Trace the diamond's OWN entire 360-degree outer girdle perimeter closely using BOTH IMAGE 1 and IMAGE 2 (strictly ignore the plastic/glass stone holder, cross grooves, and any fibers/dust OUTSIDE the diamond rim!).
+- IMMEDIATELY FAIL THE STONE (verdict = "FAIL") — EVEN IF VVS CLEAN INSIDE — whenever you see ANY shape-out OR small girdle abnormality:
+  - "natural": A girdle natural or indented natural (small flat, rough, unpolished, or slightly indented patch of original crystal skin along the girdle rim).
+  - "chipped_girdle": Any girdle chip, small nick, bite, or missing piece on the girdle edge.
+  - "flat_girdle": Any visibly flattened chord / straight edge / extra facet breaking the smooth circular rim.
+  - "indented_girdle": Any small inward indentation, cavity, rough/bruised spot, or wavy abnormality on the girdle contour.
+  - "out_of_round": Any visibly out-of-round, egg-shaped, or lopsided round silhouette.
+- ONLY return shape.status = "round" when the entire 360-degree girdle contour is smoothly circular with zero naturals, zero chips, zero flats, and zero girdle abnormalities!
 
-STEP 3 — FAIL (verdict = "FAIL") IF ANY OF THESE REAL DEFECTS IS NOTICED:
-1. ANY Culet Chip / Non-Pointed / Open / Abraded Culet (even small round chip, even repairable, even on a VVS stone -> NO PASS!).
-2. Noticeable Internal Inclusion: any visible internal crystal, big pinpoint or pinpoint cluster, dark carbon/mineral spot, internal feather, fracture/crack, noticeable cloud, or milky haze inside the diamond body.
-3. Chip / Damage: any visible chip, cavity, or surface-breaking crack on the stone.
-4. Out of Shape / Chipped Girdle: clearly chipped/notched girdle OR visibly out-of-round shape (>= 10% out-of-round; do NOT mistake pale/grey rim facets blending into a grey tray for a chipped girdle).
+STEP 3 — CLEARLY UNDERSTAND & IGNORE OUTSIDE SURFACE DUST & HOLDER GROOVES (CRITICAL):
+- Carefully distinguish OUTSIDE SURFACE DUST / HOLDER DEBRIS from REAL INTERNAL INCLUSIONS or GIRDLE DEFECTS.
+- MUST COMPLETELY IGNORE: the circular stone-holder jig / 4 diagonal holder grooves, red/pink/blue/dark lint fibers outside or touching the holder, loose white/grey dust specks resting on top of the surface, oil smudges, background tray specks, and flat white specular light glare reflections.
+- NEVER fail a clear small melee diamond because of holder lines, outside fibers, surface dust, or light glare! Always summarize what outside dust/fibers/glare were ignored in "dust_note".
 
-STEP 4 — PASS (verdict = "PASS") ONLY WHEN:
-- Culet is cleanly POINTED ("none" — zero culet chip, zero small round chip, zero abrasion), AND
+STEP 4 — FAIL (verdict = "FAIL") IF ANY OF THESE REAL DEFECTS IS NOTICED:
+1. ANY Culet Chip / Small Round Chip / Open / Abraded Culet (even repairable, even VVS -> NO PASS!).
+2. ANY Girdle Shape Out OR Small Girdle Abnormality: girdle natural ("natural"), flat girdle, indented/rough girdle, chipped girdle, or out-of-round shape (even VVS -> NO PASS!).
+3. Noticeable Internal Inclusion: any visible internal crystal, big pinpoint or pinpoint cluster, dark carbon/mineral spot, internal feather, fracture/crack, noticeable cloud, or milky haze inside the diamond body.
+4. Chip / Damage: any visible chip, cavity, or surface-breaking crack on the stone.
+
+STEP 5 — PASS (verdict = "PASS") ONLY WHEN:
+- Culet is cleanly POINTED ("none"), AND
+- Girdle & Shape are cleanly ROUND ("round" — zero girdle natural, zero small chip/flat/indent, zero shape-out), AND
 - Clarity is strictly VVS or VS1 ONLY (any VS2, SI1, SI2, I1, I2, or I3 stone MUST FAIL!), AND
-- Interior is genuinely CLEAR (no noticeable crystals, big pinpoints, feathers, dark spots, or clouds), AND
-- No chip and no chipped girdle / out-of-shape contour.
+- Interior is genuinely CLEAR (no noticeable crystals, big pinpoints, feathers, dark spots, or clouds).
 
-Return a crisp 1-line "verdict_reason" stating plainly why it PASSED or FAILED (e.g., "Clear VVS/VS1 stone — pointed culet, round shape & clean interior" or "FAIL (Culet) — Small round culet chip detected (VVS still rejected)" or "FAIL (VS2) — Noticeable internal inclusion in table").`;
+Return a crisp 1-line "verdict_reason" stating plainly why it PASSED or FAILED (e.g., "Clear VVS/VS1 stone — pointed culet, smooth round girdle & clean interior" or "FAIL (Girdle Natural) — Small flat natural on right girdle breaking round contour" or "FAIL (Culet) — Small round culet chip detected").`;
 
 const SMALL_STONE_USER_PROMPT =
-  "Run Small Stone QC (Pass/Fail only, no markings) using IMAGE 1 (full stone) and IMAGE 2 (3x center culet close-up): (1) SCRUTINIZE the culet for pointedness — FAIL immediately even on a VVS or repairable stone if there is ANY small round chip, chipped/broken tip, small open round culet, or abrasion; (2) Strictly IGNORE outside surface dust, lint, tray specks, and white glare; (3) FAIL if clarity is VS2 or lower, or if any noticeable inclusion (crystal, big pinpoint, feather, dark spot), chip, or chipped girdle/out-of-shape is noticed; (4) PASS ONLY if clear (VVS/VS1), cleanly pointed culet, and round.";
+  "Run Small Stone QC (Pass/Fail only, no markings) using IMAGE 1 (full view) and IMAGE 2 (magnified center close-up): (1) SCRUTINIZE the culet for pointedness — FAIL even on VVS/repairable stones if there is ANY small round chip, open dot, or abrasion; (2) SCRUTINIZE the full 360-degree girdle outline for shape-out OR small girdle abnormalities like girdle natural, flat spot, small nick/chip, or indent — FAIL even on VVS stones (ignore the outer 4-spoke holder/grooves and pink/blue lint fibers!); (3) Ignore outside surface dust and white glare; (4) FAIL if clarity is VS2 or lower or any noticeable inclusion (crystal, big pinpoint, feather, dark spot) is present; (5) PASS ONLY if clear (VVS/VS1), cleanly pointed culet, and smooth round girdle.";
 
 const SMALL_STONE_RESPONSE_SCHEMA = {
   type: "object",
@@ -121,7 +131,7 @@ const SMALL_STONE_RESPONSE_SCHEMA = {
       type: "string",
       enum: ["PASS", "FAIL"],
       description:
-        "PASS only if clear (VVS/VS1), cleanly POINTED culet (no small round chip/open/abrasion), round, and intact. FAIL on ANY culet chip/non-pointed culet even if VVS!",
+        "PASS only if clear (VVS/VS1), cleanly POINTED culet, and smooth ROUND girdle with zero naturals/chips/abnormalities. FAIL on ANY culet chip or girdle natural/shape-out even if VVS!",
     },
     verdict_reason: {
       type: "string",
@@ -137,7 +147,14 @@ const SMALL_STONE_RESPONSE_SCHEMA = {
       properties: {
         status: {
           type: "string",
-          enum: ["round", "chipped_girdle", "out_of_round"],
+          enum: [
+            "round",
+            "chipped_girdle",
+            "natural",
+            "flat_girdle",
+            "indented_girdle",
+            "out_of_round",
+          ],
         },
         note: { type: "string" },
       },
@@ -157,7 +174,7 @@ const SMALL_STONE_RESPONSE_SCHEMA = {
     dust_note: {
       type: "string",
       description:
-        "Short verification confirming what outside surface dust/lint/glare was ignored.",
+        "Short verification confirming what outside surface dust/lint/holder debris/glare was ignored.",
     },
   },
   required: [
@@ -178,7 +195,7 @@ const DETAILED_SYSTEM_INSTRUCTION = `You are an expert commercial diamond melee 
 
 When TWO images are provided:
 - IMAGE 1 is the FULL 640x640 STONE VIEW — use IMAGE 1 for internal inclusions, 360-degree girdle roundness, and ALL box_2d coordinates (0 to 1000 scale across IMAGE 1).
-- IMAGE 2 is a 3x MAGNIFIED CENTER CULET CLOSE-UP (center 38% of IMAGE 1) strictly for HIGH-SCRUTINY CULET INSPECTION.
+- IMAGE 2 is a MAGNIFIED CENTER CLOSE-UP (center 48% of IMAGE 1, 448x448) strictly for HIGH-SCRUTINY CULET AND GIRDLE INSPECTION.
 
 Follow this strict 4-step inspection protocol:
 
@@ -187,10 +204,10 @@ Systematically scan EVERY sector INSIDE the diamond (center table, upper-left 9-
 - Carefully detect EVERY real internal inclusion: dark carbon/mineral spots, white/grey internal feathers and fractures, translucent/bright internal crystals and crystal clusters, scattered internal pinpoints/bubbles, and internal clouds.
 - Mark EACH distinct internal inclusion (or tight local cluster) with its OWN tight, accurate box_2d [ymin, xmin, ymax, xmax] normalized 0 to 1000 across IMAGE 1.
 - Label all confirmed internal inclusions as type "inclusion" (NEVER guess sub-types like crystal/carbon/feather/pinpoint/cloud). Use "chip", "fracture", or "cavity" only for clear surface-breaking structural damage.
-- Strictly IGNORE outside background tray dust, loose fibers/lint outside the stone (e.g. red/dark lint), oil smudges, and flat white specular light glare. Summarize what dust/glare was ignored in "dust_note".
+- Strictly IGNORE outside stone holder grooves, background tray dust, loose fibers/lint outside the stone (e.g. red/pink/blue lint), oil smudges, and flat white specular light glare. Summarize what dust/glare was ignored in "dust_note".
 
 STEP 2 — STRICT POINTED CULET SCRUTINY (USE IMAGE 2 CLOSE-UP — EVEN SMALL ROUND CHIP OR REPAIRABLE CHIP = FAIL!):
-- Inspect the center culet closely in BOTH IMAGE 1 and IMAGE 2 (3x magnified close-up).
+- Inspect the center culet closely in BOTH IMAGE 1 and IMAGE 2 (magnified close-up).
 - Check that the pavilion facet lines meet cleanly at a sharp POINT ("none").
 - Even on a VVS stone and even if the culet looks small/repairable, MUST flag culet AND emit a "culet" finding (box_2d mapped onto IMAGE 1) whenever you see:
   - "chipped": Even a SMALL round culet chip, tiny nick, crater, broken tip, or repairable culet chip!
@@ -199,19 +216,21 @@ STEP 2 — STRICT POINTED CULET SCRUTINY (USE IMAGE 2 CLOSE-UP — EVEN SMALL RO
   - "serious_unpointed": Heavy unpointed bar/keel or visibly non-pointed pavilion junction!
 - ONLY return culet.status = "none" when the culet is cleanly pointed with zero chip, zero round opening, and zero abrasion!
 
-STEP 3 — CONSERVATIVE SHAPE-OUT CHECK (>= 10% OUT-OF-ROUND OR CLEARLY CHIPPED GIRDLE ONLY):
-- DEFAULT to shape.status = "round" for normal round stones!
-- CRITICAL ANTI-FALSE-POSITIVE RULE: On grey/white microscope trays, pale or grey rim facets often blend visually into the background — DO NOT mistake low-contrast edge facets or minor 2%-9% optical tilt/roundness variation for a chipped or flat girdle!
-- ONLY flag shape ("chipped_girdle" or "out_of_round") AND emit a "shape_out" finding when:
-  (a) There is an UNMISTAKABLE, sharply broken physical girdle chip / deep concave bite on the outer rim (mark as "shape_out", not "inclusion"), OR
-  (b) The overall diamond outline is clearly >= 10% visibly out-of-round (heavily flattened chord >= 10% of the perimeter or visibly deformed/oval silhouette).
-- When in doubt or under 10% deviation, ALWAYS return shape.status = "round" and do NOT emit a "shape_out" finding!
+STEP 3 — STRICT 360-DEGREE GIRDLE SHAPE-OUT & SMALL ABNORMALITY CHECK (NATURAL / FLAT / NICK / CHIP = FAIL!):
+- Trace the diamond's OWN entire 360-degree outer girdle perimeter closely in BOTH IMAGE 1 and IMAGE 2 (strictly ignore the outer holder jig, cross grooves, and external fibers!).
+- Even on a VVS stone, MUST flag shape AND emit a "shape_out" finding (box_2d mapped onto IMAGE 1) whenever you see:
+  - "natural": A girdle natural or indented natural (small flat, rough, or unpolished crystal patch on the girdle rim).
+  - "chipped_girdle": Any girdle chip, small nick, or bite on the girdle edge.
+  - "flat_girdle": Any flattened straight edge / extra facet breaking circular symmetry.
+  - "indented_girdle": Any small inward indentation, cavity, or uneven abnormality along the girdle rim.
+  - "out_of_round": Any visibly out-of-round or uneven silhouette.
+- ONLY return shape.status = "round" when the 360-degree girdle contour is smoothly circular with zero naturals, zero chips, zero flats, and zero abnormalities!
 
 STEP 4 — CLARITY GRADE:
 - Assign possible_clarity (VVS, VS1, VS2, SI1, SI2, I1, I2, I3) carefully based ONLY on real confirmed internal inclusions and structural damage (never downgrade for ignored surface dust).`;
 
 const DETAILED_USER_PROMPT =
-  "Perform a very careful QC inspection using IMAGE 1 (full stone, 0-1000 box_2d coordinates) and IMAGE 2 (3x center culet close-up): (1) Tightly mark ALL real internal inclusions across every facet zone (ignore outside dust/fibers/glare); (2) SCRUTINIZE the culet in IMAGE 2 for pointedness — mark and fail even a small round culet chip, small open round culet, abrasion, or repairable culet chip even if the stone is VVS; (3) Only mark shape_out if >= 10% visibly out-of-round or unmistakable chipped girdle; (4) Return exact 0-1000 box_2d, culet, shape, dust_note, and possible_clarity.";
+  "Perform a very careful QC inspection using IMAGE 1 (full stone, 0-1000 box_2d coordinates) and IMAGE 2 (magnified close-up): (1) Tightly mark ALL real internal inclusions across every facet zone (ignore outer holder grooves, fibers, dust, glare); (2) SCRUTINIZE the culet for pointedness — mark and fail even a small round culet chip, small open round culet, abrasion, or repairable chip even if VVS; (3) SCRUTINIZE the full 360-degree girdle outline — mark and fail shape-out OR small girdle abnormalities like girdle natural, flat spot, small nick/chip, or indent even if VVS; (4) Return exact 0-1000 box_2d, culet, shape, dust_note, and possible_clarity.";
 
 const VALID_CLARITIES = new Set<ClarityGrade>([
   "VVS",
@@ -261,6 +280,9 @@ const VALID_CULET_STATUSES = new Set<CuletStatus>([
 const VALID_SHAPE_STATUSES = new Set<ShapeStatus>([
   "round",
   "chipped_girdle",
+  "natural",
+  "flat_girdle",
+  "indented_girdle",
   "out_of_round",
 ]);
 
@@ -313,7 +335,14 @@ const DETAILED_RESPONSE_SCHEMA = {
       properties: {
         status: {
           type: "string",
-          enum: ["round", "chipped_girdle", "out_of_round"],
+          enum: [
+            "round",
+            "chipped_girdle",
+            "natural",
+            "flat_girdle",
+            "indented_girdle",
+            "out_of_round",
+          ],
         },
         note: { type: "string" },
       },
@@ -418,9 +447,12 @@ function sanitizeShape(raw: unknown): ShapeInfo {
     : "round";
   const rawNote = typeof rec?.note === "string" ? rec.note.trim() : "";
   const fallbackNotes: Record<string, string> = {
-    round: "Round OK — no chipped girdle or out-of-shape rim",
-    chipped_girdle: "Chipped girdle (out of shape) — FAIL",
-    out_of_round: "Visibly out-of-round shape — FAIL",
+    round: "Round OK — smooth circular girdle, no naturals or chips",
+    chipped_girdle: "Chipped girdle / nick breaking round outline — FAIL",
+    natural: "Girdle natural / unpolished flat edge detected — FAIL",
+    flat_girdle: "Flattened girdle section breaking roundness — FAIL",
+    indented_girdle: "Small indented / uneven girdle abnormality — FAIL",
+    out_of_round: "Out-of-round girdle contour — FAIL",
   };
   return {
     status,
@@ -516,7 +548,7 @@ export async function analyzeStoneDirect(
           },
         },
         {
-          text: "IMAGE 2 (3x MAGNIFIED CENTER CULET CLOSE-UP — scrutinize strictly for pointedness: EVEN a small round chip, tiny nick/crater, small open round dot, abrasion, or repairable culet chip MUST FAIL even if VVS!):",
+          text: "IMAGE 2 (MAGNIFIED CENTER CLOSE-UP — scrutinize BOTH the 360-degree girdle rim for naturals, small chips, flat spots, indents, or shape-out AND the center culet for pointedness; ignore the outer stone holder/grooves and pink/blue lint fibers!):",
         },
         {
           inlineData: {
@@ -634,15 +666,15 @@ export async function analyzeStoneDirect(
     const verdictReason =
       verdict === "PASS"
         ? aiReason ||
-          "Clear VVS/VS1 stone — pointed culet, round shape & clean interior"
+          "Clear VVS/VS1 stone — pointed culet, smooth round girdle & clean interior"
         : hasCuletFail
           ? `FAIL (Culet) — ${culet.note}`
-          : isGradeFail && rawVerdict === "PASS"
-            ? `Clarity ${possibleClarity} — FAIL (only VVS / VS1 clear stones pass)`
-            : aiReason ||
-              (hasShapeFail
-                ? shape.note
-                : "Noticeable internal inclusion or damage detected on small melee stone");
+          : hasShapeFail
+            ? `FAIL (Girdle / Shape) — ${shape.note}`
+            : isGradeFail && rawVerdict === "PASS"
+              ? `Clarity ${possibleClarity} — FAIL (only VVS / VS1 clear stones pass)`
+              : aiReason ||
+                "Noticeable internal inclusion or damage detected on small melee stone";
 
     return {
       qc_mode: "small_stone",
