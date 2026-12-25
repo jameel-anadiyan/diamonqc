@@ -32,6 +32,11 @@ import {
   runPrototypeAnalysis,
 } from "./lib/prototypeRunner";
 import {
+  isSameUnmovedStone,
+  stabilizeToFirstDecision,
+  type StoneDecisionAnchor,
+} from "./lib/stoneFingerprint";
+import {
   analyzeStoneDirect,
   clearStoredGeminiKey,
   getStoredGeminiKey,
@@ -87,6 +92,7 @@ export default function App() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const captureRef = useRef<CapturePanelHandle | null>(null);
+  const stoneAnchorRef = useRef<StoneDecisionAnchor | null>(null);
 
   // Initial load from Supabase: qc_settings + stone_scans
   useEffect(() => {
@@ -248,7 +254,8 @@ export default function App() {
 
         // Re-check /control right before committing result so even a mid-scan switch applies immediately
         const latestMode = await fetchPrototypeMode();
-        const analysis =
+        const effectiveMode = latestMode;
+        const rawAnalysis =
           latestMode !== "live" && latestMode !== activeMode
             ? buildPrototypeResponse(
                 model,
@@ -258,17 +265,48 @@ export default function App() {
               )
             : initialAnalysis;
 
-        const isSmallStone = analysis.qc_mode === "small_stone";
-        const finalVerdict =
-          isSmallStone && analysis.verdict
-            ? analysis.verdict
+        const isSmallStone = rawAnalysis.qc_mode === "small_stone";
+        const rawVerdict =
+          isSmallStone && rawAnalysis.verdict
+            ? rawAnalysis.verdict
             : evaluateVerdict(
-                analysis.possible_clarity,
-                analysis.findings,
+                rawAnalysis.possible_clarity,
+                rawAnalysis.findings,
                 settings,
-                analysis.culet?.status ?? "none",
-                analysis.shape?.status ?? "round"
+                rawAnalysis.culet?.status ?? "none",
+                rawAnalysis.shape?.status ?? "round"
               ).verdict;
+
+        // Same-stone slide lock: if the slide did not change, lock onto the FIRST decision
+        // (allow at most +/- 1 grade on the same PASS/FAIL side; never flip verdict)
+        const existingAnchor = stoneAnchorRef.current;
+        const isSameStone =
+          existingAnchor !== null &&
+          existingAnchor.controlMode === effectiveMode &&
+          existingAnchor.model === model &&
+          isSameUnmovedStone(cropped.fingerprint, existingAnchor.fingerprint);
+
+        let analysis = rawAnalysis;
+        let finalVerdict = rawVerdict;
+
+        if (isSameStone && existingAnchor) {
+          const stabilized = stabilizeToFirstDecision(
+            rawAnalysis,
+            rawVerdict,
+            existingAnchor,
+            settings
+          );
+          analysis = stabilized.analysis;
+          finalVerdict = stabilized.verdict;
+        } else {
+          stoneAnchorRef.current = {
+            fingerprint: cropped.fingerprint,
+            analysis: rawAnalysis,
+            verdict: rawVerdict,
+            controlMode: effectiveMode,
+            model,
+          };
+        }
 
         const loggedScan = await logStoneScan({
           batch_name: batchName.trim() || null,

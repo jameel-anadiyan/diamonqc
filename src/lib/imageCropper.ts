@@ -1,8 +1,15 @@
+import {
+  computeStoneFingerprint,
+  type StoneFingerprint,
+} from "./stoneFingerprint";
+
 export interface CroppedStoneImage {
   dataUrl: string;
   base64: string;
   /** 3x magnified 320x320 center culet close-up for high-precision culet inspection */
   culetZoomBase64: string;
+  /** Perceptual optical fingerprint for same-stone slide stability locking */
+  fingerprint: StoneFingerprint;
   blob: Blob;
   width: number;
   height: number;
@@ -50,6 +57,7 @@ function canvasToCroppedResult(
     const dataUrl = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
     const base64 = dataUrl.split(",")[1] ?? "";
     const culetZoomBase64 = createCuletZoomBase64(canvas);
+    const fingerprint = computeStoneFingerprint(canvas);
     canvas.toBlob(
       (blob) => {
         if (!blob) {
@@ -60,6 +68,7 @@ function canvasToCroppedResult(
           dataUrl,
           base64,
           culetZoomBase64,
+          fingerprint,
           blob,
           width: TARGET_SIZE,
           height: TARGET_SIZE,
