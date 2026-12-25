@@ -20,12 +20,14 @@ import { ScanHistory } from "./components/ScanHistory";
 import {
   DEFAULT_SETTINGS,
   deleteStoneScan,
+  fetchPrototypeMode,
   fetchQCSettings,
   fetchStoneScans,
   logStoneScan,
   saveQCSettings,
   uploadStoneImage,
 } from "./lib/supabase";
+import { runPrototypeAnalysis } from "./lib/prototypeRunner";
 import {
   analyzeStoneDirect,
   clearStoredGeminiKey,
@@ -217,21 +219,26 @@ export default function App() {
 
   const handleScanCaptured = useCallback(
     async (cropped: CroppedStoneImage, source: InputSource) => {
-      if (!geminiApiKey.trim()) {
-        setIsKeyModalOpen(true);
-        setErrorBanner(
-          "Please enter your Gemini API key on this computer before scanning."
-        );
-        return;
-      }
-
       setErrorBanner(null);
       setIsScanning(true);
 
       try {
-        // Call Google Gemini directly from this computer's browser (key never touches any server)
+        const activeMode = await fetchPrototypeMode();
+
+        if (activeMode === "live" && !geminiApiKey.trim()) {
+          setIsScanning(false);
+          setIsKeyModalOpen(true);
+          setErrorBanner(
+            "Please enter your Gemini API key on this computer before scanning."
+          );
+          return;
+        }
+
+        // Run either real Gemini analysis or silent prototype test mode + image upload in parallel
         const [analysis, uploadedUrl] = await Promise.all([
-          analyzeStoneDirect(cropped.base64, model, geminiApiKey),
+          activeMode === "live"
+            ? analyzeStoneDirect(cropped.base64, model, geminiApiKey)
+            : runPrototypeAnalysis(model, activeMode, settings),
           uploadStoneImage(cropped.blob, batchName),
         ]);
 

@@ -89,6 +89,7 @@ export interface Finding {
 export type InputSource = "webcam" | "upload";
 export type Verdict = "PASS" | "FAIL";
 export type QCMode = "small_stone" | "detailed";
+export type PrototypeMode = "live" | "pass_only" | "fail_only";
 
 export type AIModelOption =
   | "small-stone-qc"
@@ -161,6 +162,7 @@ export interface QCSettings {
   id: string;
   pass_grades: ClarityGrade[];
   auto_fail_defects: DefectType[];
+  prototype_mode?: PrototypeMode;
   updated_at: string;
 }
 

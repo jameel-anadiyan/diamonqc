@@ -5,6 +5,7 @@ import type {
   DefectType,
   Finding,
   InputSource,
+  PrototypeMode,
   QCMode,
   QCSettings,
   ShapeStatus,
@@ -30,6 +31,7 @@ export const DEFAULT_SETTINGS: QCSettings = {
   id: "local-default",
   pass_grades: ["VVS", "VS1"],
   auto_fail_defects: ["culet", "shape_out", "chip", "fracture", "cavity"],
+  prototype_mode: "live",
   updated_at: new Date().toISOString(),
 };
 
@@ -51,6 +53,7 @@ export async function fetchQCSettings(): Promise<QCSettings> {
       pass_grades: (data.pass_grades ?? DEFAULT_SETTINGS.pass_grades) as ClarityGrade[],
       auto_fail_defects: (data.auto_fail_defects ??
         DEFAULT_SETTINGS.auto_fail_defects) as DefectType[],
+      prototype_mode: (data.prototype_mode ?? "live") as PrototypeMode,
       updated_at: data.updated_at,
     };
   }
@@ -112,6 +115,53 @@ export async function saveQCSettings(
 
   if (error) throw error;
   return data as QCSettings;
+}
+
+export async function fetchPrototypeMode(): Promise<PrototypeMode> {
+  try {
+    const { data, error } = await supabase
+      .from("qc_settings")
+      .select("prototype_mode")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data?.prototype_mode) return "live";
+    const val = data.prototype_mode;
+    if (val === "pass_only" || val === "fail_only" || val === "live") {
+      return val;
+    }
+    return "live";
+  } catch {
+    return "live";
+  }
+}
+
+export async function setPrototypeMode(mode: PrototypeMode): Promise<PrototypeMode> {
+  const settings = await fetchQCSettings();
+  const updatedAt = new Date().toISOString();
+
+  if (settings.id === "local-default") {
+    const { error } = await supabase.from("qc_settings").insert({
+      pass_grades: settings.pass_grades,
+      auto_fail_defects: settings.auto_fail_defects,
+      prototype_mode: mode,
+      updated_at: updatedAt,
+    });
+    if (error) throw error;
+    return mode;
+  }
+
+  const { error } = await supabase
+    .from("qc_settings")
+    .update({
+      prototype_mode: mode,
+      updated_at: updatedAt,
+    })
+    .eq("id", settings.id);
+
+  if (error) throw error;
+  return mode;
 }
 
 export async function uploadStoneImage(
