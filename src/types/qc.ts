@@ -32,7 +32,15 @@ export type DefectType =
   | "fracture"
   | "milky"
   | "culet"
-  | "shape_out";
+  | "shape_out"
+  | "poor_polish";
+
+export type PolishStatus = "good" | "poor_polish";
+
+export interface PolishInfo {
+  status: PolishStatus;
+  note: string;
+}
 
 export type CuletStatus =
   | "none"
@@ -66,6 +74,7 @@ export interface ShapeInfo {
 export const PRIMARY_AUTO_FAIL_DEFECTS: DefectType[] = [
   "culet",
   "shape_out",
+  "poor_polish",
   "chip",
   "fracture",
   "cavity",
@@ -74,6 +83,7 @@ export const PRIMARY_AUTO_FAIL_DEFECTS: DefectType[] = [
 export const ALL_DEFECT_TYPES: DefectType[] = [
   "culet",
   "shape_out",
+  "poor_polish",
   "chip",
   "fracture",
   "cavity",
@@ -179,6 +189,8 @@ export interface StoneScan {
   shape_note?: string | null;
   culet_status?: CuletStatus | null;
   culet_note?: string | null;
+  polish_status?: PolishStatus | null;
+  polish_note?: string | null;
   dust_note?: string | null;
   findings: Finding[];
   image_url: string | null;
@@ -196,6 +208,7 @@ export interface AnalyzeStoneResponse {
   possible_clarity: ClarityGrade;
   shape?: ShapeInfo;
   culet?: CuletInfo;
+  polish?: PolishInfo;
   dust_note?: string;
   findings: Finding[];
   latency_ms: number;

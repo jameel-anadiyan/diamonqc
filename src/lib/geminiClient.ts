@@ -7,6 +7,8 @@ import {
   type CuletStatus,
   type DefectType,
   type Finding,
+  type PolishInfo,
+  type PolishStatus,
   type ShapeInfo,
   type ShapeStatus,
   type Verdict,
@@ -102,27 +104,38 @@ STEP 2 — STRICT 360-DEGREE GIRDLE & SHAPE SCRUTINY (EVEN SMALL GIRDLE NATURAL 
   - "out_of_round": Any visibly out-of-round, egg-shaped, or lopsided round silhouette.
 - ONLY return shape.status = "round" when the entire 360-degree girdle contour is smoothly circular with zero naturals, zero chips, zero flats, and zero girdle abnormalities!
 
-STEP 3 — CLEARLY UNDERSTAND & IGNORE OUTSIDE SURFACE DUST & HOLDER GROOVES (CRITICAL):
-- Carefully distinguish OUTSIDE SURFACE DUST / HOLDER DEBRIS from REAL INTERNAL INCLUSIONS or GIRDLE DEFECTS.
+STEP 3 — POOR POLISH CHECK (POOR POLISH = FAIL EVEN IF VVS!):
+- Inspect facet surfaces and facet junction edges closely in BOTH IMAGE 1 and IMAGE 2.
+- IMMEDIATELY FAIL (polish.status = "poor_polish", verdict = "FAIL") — EVEN ON A VVS STONE — if you see clear poor polish:
+  - Dull, matte, frosted, milky-surface, or burnt/waxy facets lacking crisp mirror luster
+  - Visible polish lines, drag lines, or wheel scratches across facet surfaces
+  - Abraded, chalky-white, rough, or worn facet junctions
+  - Rough unpolished facet patches or surface pitting/lizard-skin texture
+- Do NOT confuse slight camera focus softness or loose surface dust with poor polish; return polish.status = "good" when facets look clean and crisply polished.
+
+STEP 4 — CLEARLY UNDERSTAND & IGNORE OUTSIDE SURFACE DUST & HOLDER GROOVES (CRITICAL):
+- Carefully distinguish OUTSIDE SURFACE DUST / HOLDER DEBRIS from REAL INTERNAL INCLUSIONS, GIRDLE DEFECTS, or POOR POLISH.
 - MUST COMPLETELY IGNORE: the circular stone-holder jig / 4 diagonal holder grooves, red/pink/blue/dark lint fibers outside or touching the holder, loose white/grey dust specks resting on top of the surface, oil smudges, background tray specks, and flat white specular light glare reflections.
 - NEVER fail a clear small melee diamond because of holder lines, outside fibers, surface dust, or light glare! Always summarize what outside dust/fibers/glare were ignored in "dust_note".
 
-STEP 4 — FAIL (verdict = "FAIL") IF ANY OF THESE REAL DEFECTS IS NOTICED:
+STEP 5 — FAIL (verdict = "FAIL") IF ANY OF THESE REAL DEFECTS IS NOTICED:
 1. ANY Culet Chip / Small Round Chip / Open / Abraded Culet (even repairable, even VVS -> NO PASS!).
 2. ANY Girdle Shape Out OR Small Girdle Abnormality: girdle natural ("natural"), flat girdle, indented/rough girdle, chipped girdle, or out-of-round shape (even VVS -> NO PASS!).
-3. Noticeable Internal Inclusion: any visible internal crystal, big pinpoint or pinpoint cluster, dark carbon/mineral spot, internal feather, fracture/crack, noticeable cloud, or milky haze inside the diamond body.
-4. Chip / Damage: any visible chip, cavity, or surface-breaking crack on the stone.
+3. POOR POLISH: dull/burnt/frosted facets, visible polish/drag lines, abraded facet junctions, or rough unpolished surface (even VVS -> NO PASS!).
+4. Noticeable Internal Inclusion: any visible internal crystal, big pinpoint or pinpoint cluster, dark carbon/mineral spot, internal feather, fracture/crack, noticeable cloud, or milky haze inside the diamond body.
+5. Chip / Damage: any visible chip, cavity, or surface-breaking crack on the stone.
 
-STEP 5 — PASS (verdict = "PASS") ONLY WHEN:
+STEP 6 — PASS (verdict = "PASS") ONLY WHEN:
 - Culet is cleanly POINTED ("none"), AND
 - Girdle & Shape are cleanly ROUND ("round" — zero girdle natural, zero small chip/flat/indent, zero shape-out), AND
+- Polish is GOOD ("good" — crisp mirror facets, no burn marks, polish lines, or abraded junctions), AND
 - Clarity is strictly VVS or VS1 ONLY (any VS2, SI1, SI2, I1, I2, or I3 stone MUST FAIL!), AND
 - Interior is genuinely CLEAR (no noticeable crystals, big pinpoints, feathers, dark spots, or clouds).
 
-Return a crisp 1-line "verdict_reason" stating plainly why it PASSED or FAILED (e.g., "Clear VVS/VS1 stone — pointed culet, smooth round girdle & clean interior" or "FAIL (Girdle Natural) — Small flat natural on right girdle breaking round contour" or "FAIL (Culet) — Small round culet chip detected").`;
+Return a crisp 1-line "verdict_reason" stating plainly why it PASSED or FAILED (e.g., "Clear VVS/VS1 stone — pointed culet, smooth round girdle, good polish & clean interior" or "FAIL (Poor Polish) — Dull/frosted facets and abraded facet junctions detected" or "FAIL (Girdle Natural) — Small flat natural on right girdle" or "FAIL (Culet) — Small round culet chip detected").`;
 
 const SMALL_STONE_USER_PROMPT =
-  "Run Small Stone QC (Pass/Fail only, no markings) using IMAGE 1 (full view) and IMAGE 2 (magnified center close-up): (1) SCRUTINIZE the culet for pointedness — FAIL even on VVS/repairable stones if there is ANY small round chip, open dot, or abrasion; (2) SCRUTINIZE the full 360-degree girdle outline for shape-out OR small girdle abnormalities like girdle natural, flat spot, small nick/chip, or indent — FAIL even on VVS stones (ignore the outer 4-spoke holder/grooves and pink/blue lint fibers!); (3) Ignore outside surface dust and white glare; (4) FAIL if clarity is VS2 or lower or any noticeable inclusion (crystal, big pinpoint, feather, dark spot) is present; (5) PASS ONLY if clear (VVS/VS1), cleanly pointed culet, and smooth round girdle.";
+  "Run Small Stone QC (Pass/Fail only, no markings) using IMAGE 1 (full view) and IMAGE 2 (magnified center close-up): (1) SCRUTINIZE the culet for pointedness — FAIL even on VVS/repairable stones if there is ANY small round chip, open dot, or abrasion; (2) SCRUTINIZE the full 360-degree girdle outline for shape-out OR small girdle abnormalities like girdle natural, flat spot, small nick/chip, or indent — FAIL even on VVS (ignore outer 4-spoke holder/grooves and pink/blue lint fibers!); (3) CHECK POLISH — FAIL even on VVS if poor polish (dull/burnt/frosted facets, polish lines, abraded junctions, rough finish); (4) Ignore outside surface dust and white glare; (5) FAIL if clarity is VS2 or lower or any noticeable inclusion (crystal, big pinpoint, feather, dark spot) is present; (6) PASS ONLY if clear (VVS/VS1), pointed culet, smooth round girdle, and good polish.";
 
 const SMALL_STONE_RESPONSE_SCHEMA = {
   type: "object",
@@ -131,7 +144,7 @@ const SMALL_STONE_RESPONSE_SCHEMA = {
       type: "string",
       enum: ["PASS", "FAIL"],
       description:
-        "PASS only if clear (VVS/VS1), cleanly POINTED culet, and smooth ROUND girdle with zero naturals/chips/abnormalities. FAIL on ANY culet chip or girdle natural/shape-out even if VVS!",
+        "PASS only if clear (VVS/VS1), cleanly POINTED culet, smooth ROUND girdle, and GOOD polish. FAIL on ANY culet chip, girdle natural/shape-out, or poor polish even if VVS!",
     },
     verdict_reason: {
       type: "string",
@@ -171,6 +184,17 @@ const SMALL_STONE_RESPONSE_SCHEMA = {
       },
       required: ["status", "note"],
     },
+    polish: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["good", "poor_polish"],
+        },
+        note: { type: "string" },
+      },
+      required: ["status", "note"],
+    },
     dust_note: {
       type: "string",
       description:
@@ -183,6 +207,7 @@ const SMALL_STONE_RESPONSE_SCHEMA = {
     "possible_clarity",
     "shape",
     "culet",
+    "polish",
     "dust_note",
   ],
 };
@@ -226,11 +251,15 @@ STEP 3 — STRICT 360-DEGREE GIRDLE SHAPE-OUT & SMALL ABNORMALITY CHECK (NATURAL
   - "out_of_round": Any visibly out-of-round or uneven silhouette.
 - ONLY return shape.status = "round" when the 360-degree girdle contour is smoothly circular with zero naturals, zero chips, zero flats, and zero abnormalities!
 
-STEP 4 — CLARITY GRADE:
+STEP 4 — POOR POLISH CHECK (POOR POLISH = FAIL EVEN IF VVS!):
+- Inspect facet finish and facet junction sharpness in BOTH IMAGE 1 and IMAGE 2.
+- Flag polish.status = "poor_polish" whenever there is dull/matte/frosted/burnt surface finish, visible polish/drag lines, abraded/chalky facet junctions, or rough unpolished facet patches (do not confuse slight focus softness or surface dust with poor polish). Otherwise return polish.status = "good".
+
+STEP 5 — CLARITY GRADE:
 - Assign possible_clarity (VVS, VS1, VS2, SI1, SI2, I1, I2, I3) carefully based ONLY on real confirmed internal inclusions and structural damage (never downgrade for ignored surface dust).`;
 
 const DETAILED_USER_PROMPT =
-  "Perform a very careful QC inspection using IMAGE 1 (full stone, 0-1000 box_2d coordinates) and IMAGE 2 (magnified close-up): (1) Tightly mark ALL real internal inclusions across every facet zone (ignore outer holder grooves, fibers, dust, glare); (2) SCRUTINIZE the culet for pointedness — mark and fail even a small round culet chip, small open round culet, abrasion, or repairable chip even if VVS; (3) SCRUTINIZE the full 360-degree girdle outline — mark and fail shape-out OR small girdle abnormalities like girdle natural, flat spot, small nick/chip, or indent even if VVS; (4) Return exact 0-1000 box_2d, culet, shape, dust_note, and possible_clarity.";
+  "Perform a very careful QC inspection using IMAGE 1 (full stone, 0-1000 box_2d coordinates) and IMAGE 2 (magnified close-up): (1) Tightly mark ALL real internal inclusions across every facet zone (ignore outer holder grooves, fibers, dust, glare); (2) SCRUTINIZE the culet for pointedness — mark and fail even a small round culet chip, small open round culet, abrasion, or repairable chip even if VVS; (3) SCRUTINIZE the full 360-degree girdle outline — mark and fail shape-out OR small girdle abnormalities like girdle natural, flat spot, small nick/chip, or indent even if VVS; (4) CHECK POLISH — flag poor_polish if dull/burnt/frosted facets, polish lines, or abraded junctions; (5) Return exact 0-1000 box_2d, culet, shape, polish, dust_note, and possible_clarity.";
 
 const VALID_CLARITIES = new Set<ClarityGrade>([
   "VVS",
@@ -348,13 +377,31 @@ const DETAILED_RESPONSE_SCHEMA = {
       },
       required: ["status", "note"],
     },
+    polish: {
+      type: "object",
+      properties: {
+        status: {
+          type: "string",
+          enum: ["good", "poor_polish"],
+        },
+        note: { type: "string" },
+      },
+      required: ["status", "note"],
+    },
     dust_note: { type: "string" },
     possible_clarity: {
       type: "string",
       enum: ["VVS", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"],
     },
   },
-  required: ["findings", "culet", "shape", "dust_note", "possible_clarity"],
+  required: [
+    "findings",
+    "culet",
+    "shape",
+    "polish",
+    "dust_note",
+    "possible_clarity",
+  ],
 };
 
 function clampCoord(val: unknown): number {
@@ -457,6 +504,24 @@ function sanitizeShape(raw: unknown): ShapeInfo {
   return {
     status,
     note: rawNote || fallbackNotes[status] || fallbackNotes.round,
+  };
+}
+
+function sanitizePolish(raw: unknown): PolishInfo {
+  const rec =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+  const rawStatus =
+    typeof rec?.status === "string" ? rec.status.toLowerCase().trim() : "";
+  const status: PolishStatus =
+    rawStatus === "poor_polish" ? "poor_polish" : "good";
+  const rawNote = typeof rec?.note === "string" ? rec.note.trim() : "";
+  return {
+    status,
+    note:
+      rawNote ||
+      (status === "poor_polish"
+        ? "Poor polish detected (dull/burnt facets, polish lines, or abraded junctions) — FAIL"
+        : "Good polish — crisp facet luster"),
   };
 }
 
@@ -644,19 +709,25 @@ export async function analyzeStoneDirect(
 
   const culet = sanitizeCulet(parsed?.culet);
   const shape = sanitizeShape(parsed?.shape);
+  const polish = sanitizePolish(parsed?.polish);
   const dustNote =
     typeof parsed?.dust_note === "string" && parsed.dust_note.trim().length > 0
       ? parsed.dust_note.trim()
       : "Checked carefully — outside surface dust and glare ignored.";
 
   if (isSmallStone) {
-    // Enforce FAIL if ANY culet chip/open/abrasion (even VVS!), shape-out, or clarity VS2 or lower
+    // Enforce FAIL if ANY culet chip/open/abrasion, girdle natural/shape-out, poor polish, or clarity VS2 or lower
     const hasCuletFail = culet.status !== "none";
     const hasShapeFail = shape.status !== "round";
+    const hasPolishFail = polish.status === "poor_polish";
     const isGradeFail = possibleClarity !== "VVS" && possibleClarity !== "VS1";
     const rawVerdict = String(parsed?.verdict ?? "").toUpperCase();
     const verdict: Verdict =
-      hasCuletFail || hasShapeFail || isGradeFail || rawVerdict === "FAIL"
+      hasCuletFail ||
+      hasShapeFail ||
+      hasPolishFail ||
+      isGradeFail ||
+      rawVerdict === "FAIL"
         ? "FAIL"
         : "PASS";
     const aiReason =
@@ -666,15 +737,17 @@ export async function analyzeStoneDirect(
     const verdictReason =
       verdict === "PASS"
         ? aiReason ||
-          "Clear VVS/VS1 stone — pointed culet, smooth round girdle & clean interior"
+          "Clear VVS/VS1 stone — pointed culet, smooth round girdle, good polish & clean interior"
         : hasCuletFail
           ? `FAIL (Culet) — ${culet.note}`
           : hasShapeFail
             ? `FAIL (Girdle / Shape) — ${shape.note}`
-            : isGradeFail && rawVerdict === "PASS"
-              ? `Clarity ${possibleClarity} — FAIL (only VVS / VS1 clear stones pass)`
-              : aiReason ||
-                "Noticeable internal inclusion or damage detected on small melee stone";
+            : hasPolishFail
+              ? `FAIL (Poor Polish) — ${polish.note}`
+              : isGradeFail && rawVerdict === "PASS"
+                ? `Clarity ${possibleClarity} — FAIL (only VVS / VS1 clear stones pass)`
+                : aiReason ||
+                  "Noticeable internal inclusion or damage detected on small melee stone";
 
     return {
       qc_mode: "small_stone",
@@ -683,6 +756,7 @@ export async function analyzeStoneDirect(
       possible_clarity: possibleClarity,
       shape,
       culet,
+      polish,
       dust_note: dustNote,
       findings: [], // No marking needed in Small Stone QC mode
       latency_ms: latencyMs,
@@ -706,6 +780,7 @@ export async function analyzeStoneDirect(
     possible_clarity: possibleClarity,
     shape,
     culet,
+    polish,
     dust_note: dustNote,
     findings,
     latency_ms: latencyMs,

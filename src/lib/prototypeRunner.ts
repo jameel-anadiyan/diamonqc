@@ -111,7 +111,11 @@ export function buildPrototypeResponse(
       },
       culet: {
         status: "none",
-        note: "Culet OK — no broken or chipped culet",
+        note: "Pointed culet — clean, no chip or opening",
+      },
+      polish: {
+        status: "good",
+        note: "Good polish — crisp facet luster",
       },
       dust_note: pickRandom(PASS_DUST_NOTES),
       findings: [],
@@ -141,7 +145,11 @@ export function buildPrototypeResponse(
     },
     culet: {
       status: "none",
-      note: "Culet OK — no broken or chipped culet",
+      note: "Pointed culet — clean, no chip or opening",
+    },
+    polish: {
+      status: "good",
+      note: "Good polish — crisp facet luster",
     },
     dust_note: pickRandom(FAIL_DUST_NOTES),
     findings: isSmallStone ? [] : pickRandom(FAIL_DETAIL_PRESETS),

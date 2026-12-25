@@ -212,6 +212,13 @@ export function InspectionPanel({
       ? "True circular girdle contour — round OK"
       : "Out-of-round girdle contour detected");
 
+  const isPoorPolish = scan.polish_status === "poor_polish";
+  const polishNote =
+    scan.polish_note ||
+    (isPoorPolish
+      ? "Poor polish detected (dull/frosted facets, polish lines, or abraded junctions)"
+      : "Good polish — crisp facet luster");
+
   return (
     <section
       className={`flex flex-col rounded-2xl border border-slate-800/90 bg-slate-900/75 shadow-xl shadow-black/30 backdrop-blur-sm overflow-hidden ${
@@ -334,6 +341,39 @@ export function InspectionPanel({
         {culetInfo.isNotable && (
           <span className="rounded-md bg-rose-500/25 border border-rose-400/50 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-rose-100 shrink-0">
             Culet Reject
+          </span>
+        )}
+      </div>
+
+      {/* Dedicated Polish Status Strip */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs shrink-0 ${
+          isPoorPolish
+            ? "border-rose-500/55 bg-rose-500/15 text-rose-100"
+            : "border-slate-800/80 bg-slate-950/60 text-slate-300"
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider opacity-80 shrink-0">
+            <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
+            Polish
+          </span>
+          <span
+            className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-extrabold tracking-wide shrink-0 ${
+              isPoorPolish
+                ? "border-rose-400/70 bg-rose-500/30 text-rose-100"
+                : "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+            }`}
+          >
+            {isPoorPolish ? "POOR POLISH · FAIL" : "POLISH OK"}
+          </span>
+          <span className="truncate text-xs" title={polishNote}>
+            {polishNote}
+          </span>
+        </div>
+        {isPoorPolish && (
+          <span className="rounded-md bg-rose-500/25 border border-rose-400/50 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-rose-100 shrink-0">
+            Polish Reject
           </span>
         )}
       </div>

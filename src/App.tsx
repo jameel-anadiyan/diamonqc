@@ -279,7 +279,8 @@ export default function App() {
                 rawAnalysis.findings,
                 settings,
                 rawAnalysis.culet?.status ?? "none",
-                rawAnalysis.shape?.status ?? "round"
+                rawAnalysis.shape?.status ?? "round",
+                rawAnalysis.polish?.status ?? "good"
               ).verdict;
 
         // Same-stone slide lock: if the slide did not change, lock onto the FIRST decision
@@ -324,6 +325,8 @@ export default function App() {
           shape_note: analysis.shape?.note ?? null,
           culet_status: analysis.culet?.status ?? "none",
           culet_note: analysis.culet?.note ?? null,
+          polish_status: analysis.polish?.status ?? "good",
+          polish_note: analysis.polish?.note ?? null,
           dust_note: analysis.dust_note ?? null,
           findings: analysis.findings,
           image_url: uploadedUrl,

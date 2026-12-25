@@ -5,6 +5,7 @@ import type {
   DefectType,
   Finding,
   InputSource,
+  PolishStatus,
   PrototypeMode,
   QCMode,
   QCSettings,
@@ -30,7 +31,14 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 export const DEFAULT_SETTINGS: QCSettings = {
   id: "local-default",
   pass_grades: ["VVS", "VS1"],
-  auto_fail_defects: ["culet", "shape_out", "chip", "fracture", "cavity"],
+  auto_fail_defects: [
+    "culet",
+    "shape_out",
+    "poor_polish",
+    "chip",
+    "fracture",
+    "cavity",
+  ],
   prototype_mode: "live",
   updated_at: new Date().toISOString(),
 };
@@ -222,6 +230,8 @@ export async function logStoneScan(payload: {
   shape_note?: string | null;
   culet_status?: CuletStatus | null;
   culet_note?: string | null;
+  polish_status?: PolishStatus | null;
+  polish_note?: string | null;
   dust_note?: string | null;
   findings: Finding[];
   image_url: string | null;

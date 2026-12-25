@@ -122,7 +122,9 @@ export function SettingsBar({
                     ? "Culet Problem"
                     : defect === "shape_out"
                       ? "Shape Out"
-                      : defect}
+                      : defect === "poor_polish"
+                        ? "Poor Polish"
+                        : defect}
                 </button>
               );
             })}
