@@ -5,6 +5,7 @@ import type {
   DefectType,
   Finding,
   InputSource,
+  MorningTestStone,
   PolishStatus,
   PrototypeMode,
   QCMode,
@@ -260,5 +261,82 @@ export async function fetchStoneScans(limit = 200): Promise<StoneScan[]> {
 
 export async function deleteStoneScan(id: string): Promise<void> {
   const { error } = await supabase.from("stone_scans").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  ISOLATED MORNING 6-STONE TEST STORAGE (zero connection to stone_scans)    */
+/* -------------------------------------------------------------------------- */
+
+export function getTodayLocalDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export async function fetchTodayMorningTests(
+  testDate = getTodayLocalDate()
+): Promise<MorningTestStone[]> {
+  const { data, error } = await supabase
+    .from("morning_test_stones")
+    .select("*")
+    .eq("test_date", testDate)
+    .order("slot_number", { ascending: true });
+
+  if (error) throw error;
+  return (data ?? []) as MorningTestStone[];
+}
+
+export async function uploadMorningTestImage(
+  blob: Blob,
+  testDate: string,
+  slotNumber: number
+): Promise<string | null> {
+  try {
+    const fileName = `morning-tests/${testDate}/slot-${slotNumber}-${Date.now()}.jpg`;
+    const { error } = await supabase.storage
+      .from("stone-images")
+      .upload(fileName, blob, {
+        contentType: "image/jpeg",
+        cacheControl: "31536000",
+        upsert: false,
+      });
+
+    if (error) return null;
+    const { data } = supabase.storage
+      .from("stone-images")
+      .getPublicUrl(fileName);
+    return data.publicUrl ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMorningTestStone(payload: {
+  test_date: string;
+  slot_number: number;
+  verdict: Verdict;
+  input_source: InputSource;
+  image_url: string | null;
+}): Promise<MorningTestStone> {
+  const { data, error } = await supabase
+    .from("morning_test_stones")
+    .upsert(payload, { onConflict: "test_date,slot_number" })
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return data as MorningTestStone;
+}
+
+export async function clearTodayMorningTests(
+  testDate = getTodayLocalDate()
+): Promise<void> {
+  const { error } = await supabase
+    .from("morning_test_stones")
+    .delete()
+    .eq("test_date", testDate);
   if (error) throw error;
 }

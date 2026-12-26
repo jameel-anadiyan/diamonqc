@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { HeaderBar } from "./components/HeaderBar";
 import { ApiKeyModal } from "./components/ApiKeyModal";
+import { MorningTestPage } from "./components/MorningTestPage";
 import { BatchSummaryBar } from "./components/BatchSummaryBar";
 import { SettingsBar } from "./components/SettingsBar";
 import {
@@ -23,6 +24,8 @@ import {
   fetchPrototypeMode,
   fetchQCSettings,
   fetchStoneScans,
+  fetchTodayMorningTests,
+  getTodayLocalDate,
   logStoneScan,
   saveQCSettings,
   uploadStoneImage,
@@ -90,20 +93,28 @@ export default function App() {
   const [isScanning, setIsScanning] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [morningTestStatus, setMorningTestStatus] = useState<
+    "checking" | "required" | "done"
+  >("checking");
 
   const captureRef = useRef<CapturePanelHandle | null>(null);
   const stoneAnchorRef = useRef<StoneDecisionAnchor | null>(null);
 
-  // Initial load from Supabase: qc_settings + stone_scans
+  // Initial load from Supabase: today's mandatory 6-stone morning test + qc_settings + stone_scans
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
       try {
-        const [loadedSettings, loadedScans] = await Promise.all([
-          fetchQCSettings(),
-          fetchStoneScans(200),
-        ]);
+        const [todayMorningStones, loadedSettings, loadedScans] =
+          await Promise.all([
+            fetchTodayMorningTests(getTodayLocalDate()),
+            fetchQCSettings(),
+            fetchStoneScans(200),
+          ]);
         if (cancelled) return;
+        setMorningTestStatus(
+          todayMorningStones.length >= 6 ? "done" : "required"
+        );
         setSettings(loadedSettings);
         setScans(loadedScans);
         if (loadedScans.length > 0) {
@@ -113,6 +124,7 @@ export default function App() {
       } catch (err) {
         if (cancelled) return;
         console.error("Supabase bootstrap error:", err);
+        setMorningTestStatus("required");
         setErrorBanner(
           err instanceof Error
             ? `Supabase connection error: ${err.message}`
@@ -130,6 +142,7 @@ export default function App() {
 
   // Spacebar hotkey for hands-free scanning + Esc to exit Expanded Live mode / modal
   useEffect(() => {
+    if (morningTestStatus !== "done") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === "Escape") {
         if (isKeyModalOpen) {
@@ -160,7 +173,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isExpanded, isKeyModalOpen]);
+  }, [isExpanded, isKeyModalOpen, morningTestStatus]);
 
   const persistSettings = useCallback(
     async (nextPassGrades: ClarityGrade[], nextAutoFail: DefectType[]) => {
@@ -402,6 +415,27 @@ export default function App() {
       passRate: total > 0 ? ((passed / total) * 100).toFixed(0) : "0",
     };
   }, [filteredScans, settings]);
+
+  if (morningTestStatus === "checking") {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center p-6">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 px-6 py-5 text-center space-y-2">
+          <div className="mx-auto h-6 w-6 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
+          <p className="text-xs font-mono text-slate-300">
+            Checking today&apos;s mandatory morning 6-stone test...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (morningTestStatus === "required") {
+    return (
+      <MorningTestPage
+        onCompletedProceed={() => setMorningTestStatus("done")}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.08),_transparent_55%)]">

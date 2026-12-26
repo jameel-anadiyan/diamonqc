@@ -1,6 +1,14 @@
-import { Cpu, Database, Diamond, FolderKanban, KeyRound } from "lucide-react";
+import {
+  ClipboardCheck,
+  Cpu,
+  Database,
+  Diamond,
+  FolderKanban,
+  KeyRound,
+} from "lucide-react";
 import { AI_MODEL_OPTIONS, type AIModelOption } from "../types/qc";
 import { maskApiKey } from "../lib/geminiClient";
+import { InternetSpeedBar } from "./InternetSpeedBar";
 
 interface HeaderBarProps {
   batchName: string;
@@ -52,8 +60,19 @@ export function HeaderBar({
           </div>
         </div>
 
-        {/* Right Controls: Batch Name, Gemini Model & Local API Key */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Right Controls: Internet Speed Bar, Today's Test Link, Batch Name, Gemini Model & Local API Key */}
+        <div className="flex flex-wrap items-center gap-2">
+          <InternetSpeedBar />
+
+          <a
+            href="/morning-test"
+            title="View today's 6 saved morning test stones"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 transition"
+          >
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            Today&apos;s Test (6/6)
+          </a>
+
           <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 focus-within:border-cyan-500/60">
             <FolderKanban className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
             <span className="text-[11px] font-medium text-slate-400">

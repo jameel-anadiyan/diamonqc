@@ -221,3 +221,14 @@ export interface VerdictEvaluation {
   triggeredAutoFail: DefectType[];
   reason: string;
 }
+
+export interface MorningTestStone {
+  id: string;
+  test_date: string;
+  slot_number: number;
+  verdict: Verdict;
+  input_source: InputSource;
+  image_url: string | null;
+  created_at: string;
+  local_image_data_url?: string;
+}
