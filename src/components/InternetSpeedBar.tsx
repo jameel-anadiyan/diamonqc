@@ -16,7 +16,14 @@ interface SpeedReading {
   machineReady: boolean;
 }
 
-export function InternetSpeedBar() {
+interface InternetSpeedBarProps {
+  /** Whether today's mandatory 6-stone morning test is complete (defaults to true on main workbench) */
+  morningTestCompleted?: boolean;
+}
+
+export function InternetSpeedBar({
+  morningTestCompleted = true,
+}: InternetSpeedBarProps) {
   const [reading, setReading] = useState<SpeedReading>({
     online: typeof navigator !== "undefined" ? navigator.onLine : true,
     mbps: null,
@@ -128,58 +135,90 @@ export function InternetSpeedBar() {
     };
   }, [measureSpeed]);
 
-  const isReady = reading.online && reading.machineReady;
+  const isInternetOk = reading.online && reading.machineReady;
+  const machineState: "low" | "wait_test" | "ready" = !isInternetOk
+    ? "low"
+    : !morningTestCompleted
+      ? "wait_test"
+      : "ready";
 
   const fillPct = !reading.online
     ? 0
     : reading.mbps !== null
       ? Math.max(8, Math.min(100, Math.round((reading.mbps / 10) * 100)))
-      : isReady
+      : isInternetOk
         ? 80
         : 10;
+
+  const containerStyle =
+    machineState === "ready"
+      ? "border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15"
+      : machineState === "wait_test"
+        ? "border-amber-500/55 bg-amber-500/12 hover:bg-amber-500/20"
+        : "border-rose-500/65 bg-rose-500/15 hover:bg-rose-500/25 shadow-sm shadow-rose-500/20";
+
+  const iconColor =
+    machineState === "ready"
+      ? "text-emerald-400"
+      : machineState === "wait_test"
+        ? "text-amber-400"
+        : "text-rose-400";
+
+  const dotStyle =
+    machineState === "ready"
+      ? "bg-emerald-400"
+      : machineState === "wait_test"
+        ? "bg-amber-400 animate-pulse"
+        : "bg-rose-500 animate-pulse";
+
+  const labelStyle =
+    machineState === "ready"
+      ? "text-emerald-300"
+      : machineState === "wait_test"
+        ? "text-amber-200"
+        : "text-rose-200";
+
+  const speedTextStyle =
+    machineState === "ready"
+      ? "text-emerald-200/80"
+      : machineState === "wait_test"
+        ? "text-amber-200/80"
+        : "text-rose-300";
+
+  const barFillStyle =
+    machineState === "ready"
+      ? "bg-emerald-400"
+      : machineState === "wait_test"
+        ? "bg-amber-400"
+        : "bg-rose-500";
+
+  const statusLabel =
+    machineState === "ready"
+      ? "MACHINE READY"
+      : machineState === "wait_test"
+        ? "MACHINE WAIT FOR TEST"
+        : "MACHINE LOW";
 
   return (
     <button
       type="button"
       onClick={measureSpeed}
-      title="Click to re-check internet speed (> 1 Mbps = Machine Ready, <= 1 Mbps = Machine Low)"
-      className={`flex items-center gap-2.5 rounded-xl border px-3 py-1.5 transition cursor-pointer ${
-        isReady
-          ? "border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15"
-          : "border-rose-500/65 bg-rose-500/15 hover:bg-rose-500/25 shadow-sm shadow-rose-500/20"
-      }`}
+      title="Click to re-check internet speed (> 1 Mbps + 6-stone test done = Machine Ready)"
+      className={`flex items-center gap-2.5 rounded-xl border px-3 py-1.5 transition cursor-pointer ${containerStyle}`}
     >
       {reading.online ? (
-        <Wifi
-          className={`h-3.5 w-3.5 shrink-0 ${
-            isReady ? "text-emerald-400" : "text-rose-400"
-          }`}
-        />
+        <Wifi className={`h-3.5 w-3.5 shrink-0 ${iconColor}`} />
       ) : (
         <WifiOff className="h-3.5 w-3.5 shrink-0 text-rose-400" />
       )}
 
       <div className="flex flex-col items-start gap-1">
         <div className="flex items-center gap-1.5 font-mono text-[10px] leading-none">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              isReady
-                ? "bg-emerald-400"
-                : "bg-rose-500 animate-pulse"
-            }`}
-          />
-          <span
-            className={`font-extrabold tracking-wide uppercase ${
-              isReady ? "text-emerald-300" : "text-rose-200"
-            }`}
-          >
-            {isReady ? "MACHINE READY" : "MACHINE LOW"}
+          <span className={`h-1.5 w-1.5 rounded-full ${dotStyle}`} />
+          <span className={`font-extrabold tracking-wide uppercase ${labelStyle}`}>
+            {statusLabel}
           </span>
-          <span
-            className={`font-semibold ${
-              isReady ? "text-emerald-200/80" : "text-rose-300"
-            }`}
-          >
+          <span className={`font-semibold ${speedTextStyle}`}>
             {!reading.online
               ? "OFFLINE"
               : reading.mbps !== null
@@ -192,11 +231,9 @@ export function InternetSpeedBar() {
         </div>
 
         {/* Visual Internet Speed Bar */}
-        <div className="h-1.5 w-full min-w-[120px] overflow-hidden rounded-full bg-slate-900/90">
+        <div className="h-1.5 w-full min-w-[140px] overflow-hidden rounded-full bg-slate-900/90">
           <div
-            className={`h-full rounded-full transition-all duration-500 ${
-              isReady ? "bg-emerald-400" : "bg-rose-500"
-            }`}
+            className={`h-full rounded-full transition-all duration-500 ${barFillStyle}`}
             style={{ width: `${fillPct}%` }}
           />
         </div>
@@ -206,9 +243,11 @@ export function InternetSpeedBar() {
         className={`h-3 w-3 shrink-0 ${
           isChecking
             ? "animate-spin text-cyan-300"
-            : isReady
+            : machineState === "ready"
               ? "text-emerald-400/70"
-              : "text-rose-300"
+              : machineState === "wait_test"
+                ? "text-amber-300/80"
+                : "text-rose-300"
         }`}
       />
     </button>

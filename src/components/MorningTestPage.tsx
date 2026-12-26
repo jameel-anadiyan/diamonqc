@@ -224,7 +224,7 @@ export function MorningTestPage({ onCompletedProceed }: MorningTestPageProps) {
               {today}
             </span>
 
-            <InternetSpeedBar />
+            <InternetSpeedBar morningTestCompleted={isComplete} />
 
             <span
               className={`rounded-xl border px-3 py-1.5 font-mono text-xs font-bold ${
