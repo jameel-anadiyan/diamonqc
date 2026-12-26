@@ -100,7 +100,7 @@ export interface Finding {
 export type InputSource = "webcam" | "upload";
 export type Verdict = "PASS" | "FAIL";
 export type QCMode = "small_stone" | "detailed";
-export type PrototypeMode = "live" | "pass_only" | "fail_only";
+export type PrototypeMode = "live" | "pass_only" | "fail_only" | "maintenance";
 
 export type AIModelOption =
   | "small-stone-qc"

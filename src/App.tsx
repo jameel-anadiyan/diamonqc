@@ -248,6 +248,12 @@ export default function App() {
         // Check the /control decision fresh (uncached) on EVERY scan
         const activeMode = await fetchPrototypeMode();
 
+        if (activeMode === "maintenance") {
+          setIsScanning(false);
+          window.location.reload();
+          return;
+        }
+
         if (activeMode === "live" && !geminiApiKey.trim()) {
           setIsScanning(false);
           setIsKeyModalOpen(true);
@@ -272,6 +278,11 @@ export default function App() {
 
         // Re-check /control right before committing result so even a mid-scan switch applies immediately
         const latestMode = await fetchPrototypeMode();
+        if (latestMode === "maintenance") {
+          setIsScanning(false);
+          window.location.reload();
+          return;
+        }
         const effectiveMode = latestMode;
         const rawAnalysis =
           latestMode !== "live" && latestMode !== activeMode

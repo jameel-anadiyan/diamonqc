@@ -145,7 +145,12 @@ export async function fetchPrototypeMode(): Promise<PrototypeMode> {
     if (!resp.ok) return "live";
     const rows = (await resp.json()) as { prototype_mode?: string }[];
     const val = rows?.[0]?.prototype_mode;
-    if (val === "pass_only" || val === "fail_only" || val === "live") {
+    if (
+      val === "pass_only" ||
+      val === "fail_only" ||
+      val === "live" ||
+      val === "maintenance"
+    ) {
       return val;
     }
     return "live";

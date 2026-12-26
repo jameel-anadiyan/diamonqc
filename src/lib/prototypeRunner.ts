@@ -4,7 +4,6 @@ import {
   type AnalyzeStoneResponse,
   type ClarityGrade,
   type Finding,
-  type PrototypeMode,
   type QCSettings,
 } from "../types/qc";
 
@@ -79,7 +78,7 @@ const FAIL_DETAIL_PRESETS: Finding[][] = [
 
 export function buildPrototypeResponse(
   modelOption: AIModelOption,
-  mode: Exclude<PrototypeMode, "live">,
+  mode: "pass_only" | "fail_only",
   settings: Pick<QCSettings, "pass_grades">,
   latencyMs: number
 ): AnalyzeStoneResponse {
@@ -164,7 +163,7 @@ export function buildPrototypeResponse(
  */
 export async function runPrototypeAnalysis(
   modelOption: AIModelOption,
-  mode: Exclude<PrototypeMode, "live">,
+  mode: "pass_only" | "fail_only",
   settings: Pick<QCSettings, "pass_grades">
 ): Promise<AnalyzeStoneResponse> {
   // Natural optical processing delay (1.3s - 2.1s)

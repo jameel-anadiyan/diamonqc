@@ -5,6 +5,7 @@ import {
   Loader2,
   Radio,
   RefreshCw,
+  Wrench,
   XCircle,
 } from "lucide-react";
 import { fetchPrototypeMode, setPrototypeMode } from "../lib/supabase";
@@ -215,6 +216,47 @@ export function ControlPage() {
               }`}
             >
               {mode === "live" ? "ACTIVE" : "OFF"}
+            </span>
+          </button>
+
+          {/* GOOGLE API - MAINTENANCE */}
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => handleSelectMode("maintenance")}
+            className={`w-full flex items-center justify-between rounded-2xl border px-4 py-4 text-left transition cursor-pointer ${
+              mode === "maintenance"
+                ? "border-amber-400 bg-amber-500/20 shadow-lg shadow-amber-500/15"
+                : "border-slate-800 bg-slate-950/75 hover:border-amber-500/40 hover:bg-slate-900"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+                  mode === "maintenance"
+                    ? "bg-amber-400 text-slate-950"
+                    : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                }`}
+              >
+                <Wrench className="h-6 w-6" />
+              </div>
+              <div>
+                <div className="text-base font-extrabold tracking-wide text-white">
+                  GOOGLE API - MAINTENANCE
+                </div>
+                <div className="text-xs text-slate-400">
+                  Lock main app with maintenance screen
+                </div>
+              </div>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-bold uppercase ${
+                mode === "maintenance"
+                  ? "bg-amber-400 text-slate-950"
+                  : "bg-slate-800 text-slate-500"
+              }`}
+            >
+              {mode === "maintenance" ? "ACTIVE" : "OFF"}
             </span>
           </button>
         </div>
