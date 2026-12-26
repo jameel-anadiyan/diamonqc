@@ -13,28 +13,7 @@ interface SpeedReading {
   online: boolean;
   mbps: number | null;
   pingMs: number | null;
-  quality: "excellent" | "good" | "fair" | "slow" | "offline";
-}
-
-function getQuality(
-  online: boolean,
-  mbps: number | null,
-  pingMs: number | null
-): SpeedReading["quality"] {
-  if (!online) return "offline";
-  if (mbps !== null) {
-    if (mbps >= 15 && (pingMs === null || pingMs < 150)) return "excellent";
-    if (mbps >= 5) return "good";
-    if (mbps >= 1.5) return "fair";
-    return "slow";
-  }
-  if (pingMs !== null) {
-    if (pingMs < 90) return "excellent";
-    if (pingMs < 200) return "good";
-    if (pingMs < 450) return "fair";
-    return "slow";
-  }
-  return "good";
+  machineReady: boolean;
 }
 
 export function InternetSpeedBar() {
@@ -42,7 +21,7 @@ export function InternetSpeedBar() {
     online: typeof navigator !== "undefined" ? navigator.onLine : true,
     mbps: null,
     pingMs: null,
-    quality: "good",
+    machineReady: typeof navigator !== "undefined" ? navigator.onLine : true,
   });
   const [isChecking, setIsChecking] = useState(false);
 
@@ -52,7 +31,7 @@ export function InternetSpeedBar() {
         online: false,
         mbps: 0,
         pingMs: null,
-        quality: "offline",
+        machineReady: false,
       });
       return;
     }
@@ -63,9 +42,16 @@ export function InternetSpeedBar() {
         navigator as Navigator & { connection?: NetworkInformationLike }
       ).connection;
 
-      // Measure real live latency + transfer throughput against current origin
+      // Measure live ping + transfer speed (use main JS bundle when available for accurate Mbps on Safari/Firefox)
+      const moduleScript = document.querySelector<HTMLScriptElement>(
+        'script[type="module"][src]'
+      );
+      const probeUrl = moduleScript?.src
+        ? `${moduleScript.src}${moduleScript.src.includes("?") ? "&" : "?"}_spd=${Date.now()}`
+        : `${window.location.origin}/?_spd=${Date.now()}`;
+
       const t0 = performance.now();
-      const resp = await fetch(`${window.location.origin}/?_ping=${Date.now()}`, {
+      const resp = await fetch(probeUrl, {
         method: "GET",
         cache: "no-store",
       });
@@ -73,17 +59,18 @@ export function InternetSpeedBar() {
       const elapsedMs = Math.max(1, performance.now() - t0);
       const pingMs = Math.round(elapsedMs);
 
-      // Prefer browser NetworkInformation downlink when available, else estimate from transfer
-      let mbps: number | null =
-        typeof conn?.downlink === "number" && conn.downlink > 0
-          ? conn.downlink
-          : null;
-
-      if (mbps === null && buf.byteLength > 0) {
-        // Rough bandwidth fallback when navigator.connection is unavailable (e.g. Safari)
+      let mbps: number;
+      if (typeof conn?.downlink === "number" && conn.downlink >= 0) {
+        mbps = Number(conn.downlink.toFixed(1));
+      } else if (buf.byteLength >= 20_000) {
+        // Accurate throughput calculation from real bundle bytes
         const bits = buf.byteLength * 8;
-        const est = (bits / (elapsedMs / 1000)) / 1_000_000;
-        mbps = Math.max(0.2, Math.min(100, Number(est.toFixed(1))));
+        mbps = Number(
+          Math.max(0.1, Math.min(100, bits / (elapsedMs / 1000) / 1_000_000)).toFixed(1)
+        );
+      } else {
+        // Fallback if only tiny index.html was available
+        mbps = elapsedMs < 350 ? 10.0 : elapsedMs < 900 ? 2.0 : 0.5;
       }
 
       const finalPing =
@@ -91,18 +78,21 @@ export function InternetSpeedBar() {
           ? Math.min(pingMs, conn.rtt)
           : pingMs;
 
+      // > 1 Mbps = MACHINE READY (green), <= 1 Mbps = MACHINE LOW (red)
+      const machineReady = mbps > 1;
+
       setReading({
         online: true,
-        mbps: mbps !== null ? Number(mbps.toFixed(1)) : null,
+        mbps,
         pingMs: finalPing,
-        quality: getQuality(true, mbps, finalPing),
+        machineReady,
       });
     } catch {
       setReading({
         online: false,
         mbps: 0,
         pingMs: null,
-        quality: "offline",
+        machineReady: false,
       });
     } finally {
       setIsChecking(false);
@@ -111,11 +101,16 @@ export function InternetSpeedBar() {
 
   useEffect(() => {
     measureSpeed();
-    const timer = window.setInterval(measureSpeed, 20000);
+    const timer = window.setInterval(measureSpeed, 15000);
 
     const onOnline = () => measureSpeed();
     const onOffline = () =>
-      setReading({ online: false, mbps: 0, pingMs: null, quality: "offline" });
+      setReading({
+        online: false,
+        mbps: 0,
+        pingMs: null,
+        machineReady: false,
+      });
 
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -133,80 +128,88 @@ export function InternetSpeedBar() {
     };
   }, [measureSpeed]);
 
-  const activeBars =
-    reading.quality === "excellent"
-      ? 5
-      : reading.quality === "good"
-        ? 4
-        : reading.quality === "fair"
-          ? 2
-          : reading.quality === "slow"
-            ? 1
-            : 0;
+  const isReady = reading.online && reading.machineReady;
 
-  const barColor =
-    reading.quality === "excellent"
-      ? "bg-emerald-400"
-      : reading.quality === "good"
-        ? "bg-cyan-400"
-        : reading.quality === "fair"
-          ? "bg-amber-400"
-          : "bg-rose-500";
-
-  const textColor =
-    reading.quality === "excellent"
-      ? "text-emerald-300"
-      : reading.quality === "good"
-        ? "text-cyan-300"
-        : reading.quality === "fair"
-          ? "text-amber-300"
-          : "text-rose-300";
-
-  const fillPct =
-    !reading.online
-      ? 0
-      : reading.mbps !== null
-        ? Math.max(10, Math.min(100, Math.round((reading.mbps / 25) * 100)))
-        : activeBars * 20;
+  const fillPct = !reading.online
+    ? 0
+    : reading.mbps !== null
+      ? Math.max(8, Math.min(100, Math.round((reading.mbps / 10) * 100)))
+      : isReady
+        ? 80
+        : 10;
 
   return (
     <button
       type="button"
       onClick={measureSpeed}
-      title="Click to re-check live internet speed"
-      className="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 hover:border-slate-700 transition cursor-pointer"
+      title="Click to re-check internet speed (> 1 Mbps = Machine Ready, <= 1 Mbps = Machine Low)"
+      className={`flex items-center gap-2.5 rounded-xl border px-3 py-1.5 transition cursor-pointer ${
+        isReady
+          ? "border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15"
+          : "border-rose-500/65 bg-rose-500/15 hover:bg-rose-500/25 shadow-sm shadow-rose-500/20"
+      }`}
     >
       {reading.online ? (
-        <Wifi className={`h-3.5 w-3.5 shrink-0 ${textColor}`} />
+        <Wifi
+          className={`h-3.5 w-3.5 shrink-0 ${
+            isReady ? "text-emerald-400" : "text-rose-400"
+          }`}
+        />
       ) : (
         <WifiOff className="h-3.5 w-3.5 shrink-0 text-rose-400" />
       )}
 
       <div className="flex flex-col items-start gap-1">
         <div className="flex items-center gap-1.5 font-mono text-[10px] leading-none">
-          <span className={`font-bold ${textColor}`}>
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              isReady
+                ? "bg-emerald-400"
+                : "bg-rose-500 animate-pulse"
+            }`}
+          />
+          <span
+            className={`font-extrabold tracking-wide uppercase ${
+              isReady ? "text-emerald-300" : "text-rose-200"
+            }`}
+          >
+            {isReady ? "MACHINE READY" : "MACHINE LOW"}
+          </span>
+          <span
+            className={`font-semibold ${
+              isReady ? "text-emerald-200/80" : "text-rose-300"
+            }`}
+          >
             {!reading.online
               ? "OFFLINE"
               : reading.mbps !== null
                 ? `${reading.mbps} Mbps`
-                : "ONLINE"}
+                : "..."}
           </span>
           {reading.online && reading.pingMs !== null && (
-            <span className="text-slate-500">{reading.pingMs}ms</span>
+            <span className="text-slate-400">{reading.pingMs}ms</span>
           )}
         </div>
 
         {/* Visual Internet Speed Bar */}
-        <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-800">
+        <div className="h-1.5 w-full min-w-[120px] overflow-hidden rounded-full bg-slate-900/90">
           <div
-            className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+            className={`h-full rounded-full transition-all duration-500 ${
+              isReady ? "bg-emerald-400" : "bg-rose-500"
+            }`}
             style={{ width: `${fillPct}%` }}
           />
         </div>
       </div>
 
       <RefreshCw
-        className={`h-3 w-3 text-slate-500 ${isChecking ? "animate-spin text-cyan-400" : ""}`}
+        className={`h-3 w-3 shrink-0 ${
+          isChecking
+            ? "animate-spin text-cyan-300"
+            : isReady
+              ? "text-emerald-400/70"
+              : "text-rose-300"
+        }`}
       />
     </button>
   );
